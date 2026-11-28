@@ -28,7 +28,8 @@ label { display: block; }
 .app { display: grid; grid-template-columns: 242px minmax(0, 1fr); height: var(--app-height, 100dvh); overflow: hidden; }
 .app.sidebar-closed { grid-template-columns: minmax(0, 1fr); }
 .sidebar, .drawer { background: var(--sidebar); }
-.sidebar { display: flex; flex-direction: column; min-height: 0; padding: 26px 14px 16px; gap: 28px; }
+.sidebar { display: flex; flex-direction: column; min-height: 0; padding: 22px 14px 16px; gap: 28px; }
+.sidebar-title { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 0; padding: 0 10px; letter-spacing: -.5px; white-space: nowrap; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; white-space: nowrap; }
 .brand img { width: 44px; height: 44px; object-fit: contain; }
 .brand strong { font-size: 20px; font-weight: 600; letter-spacing: -.6px; }
@@ -49,8 +50,7 @@ label { display: block; }
 .history-menu .history-delete:hover { color: #8e2c29; background: #fff0ef; }
 .settings-button { justify-content: flex-start; color: var(--muted); font-size: 13px; flex-shrink: 0; }
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.topbar { display: flex; align-items: center; flex-shrink: 0; gap: 10px; padding: 16px 24px; height: 72px; color: var(--muted); }
-.topbar h1 { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 0 14px 0 0; letter-spacing: -.5px; color: #222c39; white-space: nowrap; }
+.topbar { display: flex; align-items: center; flex-shrink: 0; gap: 10px; padding: 12px 22px; height: 66px; color: var(--muted); }
 .chat-layout { display: flex; flex-direction: column; min-height: 0; flex: 1; position: relative; }
 .messages-scroll { overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; scrollbar-width: thin; overscroll-behavior: contain; }
 .messages { width: min(640px, calc(100% - 48px)); margin: 0 auto; padding: 22px 0 36px; }
