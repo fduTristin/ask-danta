@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Plus, RefreshCw, BookOpen, GraduationCap, List, CalendarRange } from 'lucide-react';
 import { Modal } from './Modal';
 import { api, errorText } from './api';
-import { addDays, monday, occurrences, today } from './schedule-data';
+import { addDays, monday, occurrences, today, mergeCourseSlots, positionEvents } from './schedule-data';
 import type { AcademicSystem, ScheduleData, ScheduleEvent } from './schedule-data';
 
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
@@ -25,7 +25,7 @@ export function Schedule() {
   const scroller = useRef<HTMLDivElement>(null);
   const start = monday(anchor);
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
-  const events = occurrences(data.events, start, days[6]).filter(event => filter === 'all' || event.kind === filter);
+  const events = mergeCourseSlots(occurrences(data.events, start, days[6])).filter(event => filter === 'all' || event.kind === filter);
   const displayStart = Math.min(7, ...events.map(event => Math.floor(minutes(event.start) / 60)));
   const displayEnd = Math.max(23, ...events.map(event => event.end.slice(0, 10) > event.start.slice(0, 10) ? 24 : Math.ceil(minutes(event.end) / 60)));
   const hours = Array.from({ length: displayEnd - displayStart }, (_, i) => i + displayStart);
@@ -67,18 +67,12 @@ export function Schedule() {
       <div className={`schedule-calendar ${view === 'list' ? 'is-list' : ''}`} ref={scroller}>
         <div className="week-calendar">
           <div className="week-header"><span className="time-zone">时间</span>{days.map((day, index) => <div key={day} className={day === today() ? 'is-today' : ''}><span>{weekdays[index]}</span><strong>{Number(day.slice(-2))}</strong></div>)}</div>
-          <div className="week-body" style={{ height: hours.length * 56 }}><div className="hour-labels">{hours.map(hour => <div key={hour}>{String(hour).padStart(2, '0')}:00</div>)}</div>
+          <div className="week-body" style={{ height: hours.length * 56 }}><div className="hour-labels">{hours.map(hour => <div key={hour}><span>{String(hour).padStart(2, '0')}:00</span></div>)}</div>
             {days.map(day => {
               const items = events.filter(event => event.start.startsWith(day));
-              const lanes: number[] = [];
-              const positioned = items.map(event => {
-                let lane = lanes.findIndex(end => end <= minutes(event.start));
-                if (lane < 0) lane = lanes.length;
-                lanes[lane] = event.end.slice(0, 10) > day ? 1440 : minutes(event.end);
-                return { event, lane };
-              });
+              const positioned = positionEvents(items);
               return <div key={day} className={`week-day ${day === today() ? 'is-today' : ''}`}>
-                {positioned.map(({ event, lane }) => <button key={`${event.id}-${event.start}`} className={`calendar-event ${event.kind}`} style={{ top: (minutes(event.start) - displayStart * 60) / 60 * 56, height: Math.max(28, ((event.end.slice(0, 10) > day ? 1440 : minutes(event.end)) - minutes(event.start)) / 60 * 56 - 3), left: `calc(${lane / lanes.length * 100}% + 3px)`, width: `calc(${100 / lanes.length}% - 6px)` }} onClick={() => openEvent(event)} title={`${event.title} ${timeLabel(event)} ${event.location}`}><strong>{event.title}</strong><span>{timeLabel(event)}</span>{event.location && <span>{event.location}</span>}</button>)}
+                {positioned.map(({ event, lane, columns }) => <button key={`${event.id}-${event.start}`} className={`calendar-event ${event.kind}${minutes(event.end) - minutes(event.start) < 40 ? " compact-event" : ""}`} style={{ top: (minutes(event.start) - displayStart * 60) / 60 * 56, height: Math.max(28, ((event.end.slice(0, 10) > day ? 1440 : minutes(event.end)) - minutes(event.start)) / 60 * 56 - 3), left: `calc(${lane / columns * 100}% + 3px)`, width: `calc(${100 / columns}% - 6px)` }} onClick={() => openEvent(event)} title={`${event.title} ${timeLabel(event)} ${event.location}`}><strong>{event.title}</strong><span>{timeLabel(event)}</span>{event.location && minutes(event.end) - minutes(event.start) >= 75 && <span>{event.location}</span>}</button>)}
               </div>;
             })}
           </div>

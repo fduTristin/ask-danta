@@ -1,4 +1,51 @@
 import { test, expect } from '@playwright/test';
+import { mergeCourseSlots, positionEvents } from '../src/schedule-data';
+import type { ScheduleEvent } from '../src/schedule-data';
+
+const importedSlot = (id: string, start: string, end: string, overrides: Partial<ScheduleEvent> = {}): ScheduleEvent => ({ id, source: 'academic', kind: 'course', title: '合成机器学习', start: `2026-11-23T${start}:00`, end: `2026-11-23T${end}:00`, location: '合成教室', teacher: '合成教师', notes: '', repeat_until: null, ...overrides });
+
+test('consecutive imported slots merge without changing stored events or unrelated schedules', () => {
+  const slots = [importedSlot('1', '09:55', '10:40'), importedSlot('2', '10:50', '11:35'), importedSlot('3', '11:45', '12:30'), importedSlot('4', '13:30', '14:15')];
+  const original = JSON.stringify(slots);
+  const merged = mergeCourseSlots(slots);
+  expect(merged).toHaveLength(2);
+  expect(merged[0].end).toBe('2026-11-23T12:30:00');
+  expect(JSON.stringify(slots)).toBe(original);
+  for (const override of [{ source: 'manual' as const }, { kind: 'exam' as const }, { location: '另一教室' }, { teacher: '另一教师' }]) {
+    expect(mergeCourseSlots([slots[0], { ...slots[1], ...override }])).toHaveLength(2);
+  }
+  const layout = positionEvents([slots[0], importedSlot('overlap', '10:00', '10:30'), slots[3]]);
+  expect(layout.map(item => item.columns)).toEqual([2, 2, 1]);
+});
+
+test('imported timetable and icon-only navigation match the reported layout', async ({ page }) => {
+  const events = [importedSlot('1', '09:55', '10:40'), importedSlot('2', '10:50', '11:35'), importedSlot('3', '11:45', '12:30'), importedSlot('4', '13:30', '14:15')];
+  await page.route('**/api/schedule', route => route.fulfill({ json: { events, sync: null } }));
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: '主导航' });
+  await expect(nav.locator('img')).toHaveCount(0);
+  await expect(page.locator('.sidebar .brand')).toHaveCount(0);
+  await expect(page.locator('.topbar')).not.toContainText('Ask Danta');
+  await expect(nav.getByRole('tooltip', { includeHidden: true, name: 'Home' })).toBeHidden();
+  await nav.getByRole('button', { name: 'Home', exact: true }).hover();
+  await expect(nav.getByRole('tooltip', { name: 'Home' })).toBeVisible();
+  await page.screenshot({ path: '../.private/verification/home-icon-navigation.png' });
+  await nav.getByRole('button', { name: '日程', exact: true }).click();
+  await expect(nav.getByRole('button', { name: '日程', exact: true }).locator('svg')).toHaveCSS('color', 'rgb(17, 17, 17)');
+  await page.getByLabel('跳转日期').fill('2026-11-23');
+  await expect(page.locator('.calendar-event')).toHaveCount(2);
+  await expect(page.locator('.calendar-event').first()).toContainText('09:55–12:30');
+  await page.locator('.calendar-event').first().click();
+  await expect(page.getByRole('dialog')).toContainText('09:55–12:30');
+  await page.getByRole('button', { name: '关闭课程详情' }).click();
+  // Reproduce larger desktop scaling as in the supplied screenshot.
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await page.evaluate(() => { document.body.style.zoom = '1.5'; });
+  const shortCard = page.locator('.calendar-event').last();
+  await expect(shortCard.locator('span')).toHaveCount(1);
+  expect(await shortCard.evaluate(node => node.scrollHeight <= node.clientHeight)).toBeTruthy();
+  await page.screenshot({ path: '../.private/verification/schedule-merged-scaled.png' });
+});
 
 test('schedule navigation, manual recurrence, persistence and narrow layout', async ({ page, request }) => {
   const existing = await (await request.get('/api/schedule')).json();

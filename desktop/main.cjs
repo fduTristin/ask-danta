@@ -57,6 +57,7 @@ async function start() {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   window = new BrowserWindow({ width: 1280, height: 850, minWidth: 760, minHeight: 560, show: !smoke,
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#202020', height: 32 },
     icon: path.join(__dirname, 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
   });

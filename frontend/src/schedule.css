@@ -1,11 +1,15 @@
 .app { grid-template-columns: 72px 242px minmax(0, 1fr); }
 .app.sidebar-closed { grid-template-columns: 72px minmax(0, 1fr); }
 .main[hidden] { display: none; }
-.app-rail { display: flex; flex-direction: column; align-items: center; padding: 19px 8px 12px; gap: 8px; border-right: 1px solid #e8e8e8; background: #f9f9f9; }
-.app-rail > img { width: 34px; height: 34px; object-fit: contain; margin-bottom: 22px; }
-.app-rail button { width: 54px; min-height: 57px; flex-direction: column; gap: 3px; padding: 8px 4px; color: #686c73; border-radius: 12px; font-size: 11px; }
+.app-rail { position: relative; z-index: 45; display: flex; flex-direction: column; align-items: center; padding: 18px 8px 12px; gap: 8px; border-right: 1px solid #e8e8e8; background: #f9f9f9; }
+.app-rail button { position: relative; width: 44px; min-height: 44px; padding: 10px; color: #858585; border-radius: 12px; }
 .app-rail button svg { width: 24px; height: 24px; }
-.app-rail button[aria-current="page"] { background: #e9e9e9; color: #20242b; }
+.app-rail button[aria-current="page"], .app-rail button[aria-current="page"]:hover { background: #e9e9e9; color: #111111; }
+.app-rail button[aria-current="page"] svg { color: #111111; }
+.nav-tooltip { position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); padding: 5px 10px; border-radius: 7px; background: #252525; color: #fff; font-size: 13px; line-height: 1.5; white-space: nowrap; visibility: hidden; opacity: 0; pointer-events: none; }
+.app-rail button:hover .nav-tooltip, .app-rail button:focus-visible .nav-tooltip { visibility: visible; opacity: 1; }
+.desktop-window .app { margin-top: 32px; height: calc(var(--app-height, 100dvh) - 32px); }
+.window-drag-region { position: fixed; top: 0; left: 0; right: 0; height: 32px; background: #fff; -webkit-app-region: drag; }
 .app-rail .rail-settings { margin-top: auto; }
 .schedule-page { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; }
 .schedule-heading { padding: 28px 32px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -36,7 +40,9 @@
 .week-header .is-today strong { background: #25282e; color: #fff; }
 .week-header .time-zone { align-self: center; text-align: center; }
 .week-body { display: grid; grid-template-columns: 64px repeat(7, minmax(0, 1fr)); }
-.hour-labels > div { height: 56px; text-align: center; color: #7c8590; font-size: 11px; padding-top: 3px; font-variant-numeric: tabular-nums; }
+.hour-labels > div { position: relative; height: 56px; text-align: center; color: #7c8590; font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; }
+.hour-labels span { position: absolute; top: 0; left: 0; right: 0; transform: translateY(-50%); }
+.hour-labels > div:first-child span { top: 3px; transform: none; }
 .week-day { position: relative; border-left: 1px solid #edf0f3; background: repeating-linear-gradient(to bottom, transparent 0, transparent 55px, #edf0f3 55px, #edf0f3 56px); }
 .week-day.is-today { background-color: #fafbfd; }
 .calendar-event { position: absolute; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 1px; text-align: left; overflow: hidden; padding: 4px 7px; border-radius: 6px; min-height: 0; border-left: 3px solid #7b9dc2; background: #eaf1f9; color: #254c74; line-height: 1.45; }
@@ -44,6 +50,8 @@
 .calendar-event strong { font-size: 12px; font-weight: 600; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex-shrink: 0; }
 .calendar-event { padding: 3px 6px; gap: 0; line-height: 1.35; }
 .calendar-event span { font-size: 11px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; flex-shrink: 0; }
+.calendar-event.compact-event { flex-direction: row; align-items: center; gap: 5px; }
+.calendar-event.compact-event strong { flex: 1; min-width: 0; }
 .calendar-event:hover:not(:disabled) { filter: brightness(.96); background: #e0ecf8; }
 .calendar-event.exam:hover:not(:disabled) { background: #f6e8ce; color: #805d25; }
 .schedule-list { display: none; max-width: 960px; margin: auto; padding: 12px 32px 40px; }
@@ -87,8 +95,7 @@
 @media (max-width: 760px) {
   .app, .app.sidebar-closed { grid-template-columns: 58px minmax(0, 1fr); }
   .app-rail { padding: 16px 4px 10px; }
-  .app-rail button { width: 48px; }
-  .app-rail > img { width: 30px; height: 30px; }
+  .app-rail button { width: 44px; }
   .schedule-heading { padding: 20px 16px 14px; align-items: flex-start; flex-wrap: wrap; }
   .schedule-heading h1 { font-size: 22px; }
   .schedule-actions { gap: 4px; flex-wrap: wrap; }
