@@ -34,7 +34,7 @@ test('imported timetable and icon-only navigation match the reported layout', as
   const nav = page.getByRole('navigation', { name: '主导航' });
   await expect(nav.locator('img')).toHaveCount(0);
   await expect(page.locator('.sidebar .brand')).toHaveCount(0);
-  await expect(page.locator('.topbar')).not.toContainText('Ask Danta');
+  await expect(page.locator('.topbar').getByRole('heading', { name: 'Ask Danta', exact: true })).toBeVisible();
   await expect(nav.getByRole('tooltip', { includeHidden: true, name: 'Home' })).toBeHidden();
   await nav.getByRole('button', { name: 'Home', exact: true }).hover();
   await expect(nav.getByRole('tooltip', { name: 'Home' })).toBeVisible();

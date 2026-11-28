@@ -358,7 +358,7 @@ export function App() {
     {!mobile && sidebar && page === 'home' && <aside className="sidebar">{sidebarContent}</aside>}
     {mobile && sidebar && page === 'home' && <Modal title="历史会话" drawer close={() => setSidebar(false)}>{sidebarContent}</Modal>}
     <main className="main" hidden={page !== 'home'}>
-      <header className="topbar"><button title={sidebar ? '收起历史会话' : '展开历史会话'} aria-label={sidebar ? '收起历史会话' : '展开历史会话'} aria-expanded={sidebar} onClick={() => setSidebar(!sidebar)}><PanelLeft /></button>{(!sidebar || mobile) && <button aria-label="新对话" title="新对话" onClick={() => navigate()} disabled={working}><SquarePen /></button>}</header>
+      <header className="topbar"><h1>Ask Danta</h1><button title={sidebar ? '收起历史会话' : '展开历史会话'} aria-label={sidebar ? '收起历史会话' : '展开历史会话'} aria-expanded={sidebar} onClick={() => setSidebar(!sidebar)}><PanelLeft /></button>{(!sidebar || mobile) && <button aria-label="新对话" title="新对话" onClick={() => navigate()} disabled={working}><SquarePen /></button>}</header>
       <div className={`chat-layout ${hasConversation ? '' : 'empty-layout'}`}>
         <div className="messages-scroll" ref={scroll} onScroll={() => { const node = scroll.current!; nearBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 100; setShowLatest(!nearBottom.current); }}>
           <div className="messages" aria-label="对话内容">
