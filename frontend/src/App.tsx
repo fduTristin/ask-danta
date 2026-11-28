@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, PanelLeft, Settings2, Square, SquarePen, House, CalendarDays } from 'lucide-react';
+import { ArrowDown, ArrowUp, PanelLeft, Settings2, Square, SquarePen } from 'lucide-react';
+import HomeIcon from './icons/openai/Home';
+import CalendarIcon from './icons/openai/Calendar';
 import { Schedule } from './Schedule';
 import { Answer } from './Answer';
 import { UserMessage } from './UserMessage';
@@ -352,7 +354,7 @@ export function App() {
   </>;
 
   return <div className={`app ${sidebar && !mobile && page === 'home' ? '' : 'sidebar-closed'}`}>
-    <nav className="app-rail" aria-label="主导航" aria-hidden={mobile && sidebar && page === 'home' ? true : undefined} inert={mobile && sidebar && page === 'home'}><img src="/danta-logo.webp" alt="Ask Danta" /><button aria-label="Home" title="Home" aria-current={page === 'home' ? 'page' : undefined} onClick={() => setPage('home')}><House /><span>Home</span></button><button aria-label="日程" title="日程" aria-current={page === 'schedule' ? 'page' : undefined} onClick={() => setPage('schedule')}><CalendarDays /><span>日程</span></button><button className="rail-settings" aria-label="设置" title="设置" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); if (mobile) setSidebar(false); }}><Settings2 /><span>设置</span></button></nav>
+    <nav className="app-rail" aria-label="主导航" aria-hidden={mobile && sidebar && page === 'home' ? true : undefined} inert={mobile && sidebar && page === 'home'}><img src="/danta-logo.webp" alt="Ask Danta" /><button aria-label="Home" title="Home" aria-current={page === 'home' ? 'page' : undefined} onClick={() => setPage('home')}><HomeIcon aria-hidden="true" /><span>Home</span></button><button aria-label="日程" title="日程" aria-current={page === 'schedule' ? 'page' : undefined} onClick={() => setPage('schedule')}><CalendarIcon aria-hidden="true" /><span>日程</span></button><button className="rail-settings" aria-label="设置" title="设置" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); if (mobile) setSidebar(false); }}><Settings2 /><span>设置</span></button></nav>
     {!mobile && sidebar && page === 'home' && <aside className="sidebar">{sidebarContent}</aside>}
     {mobile && sidebar && page === 'home' && <Modal title="历史会话" drawer close={() => setSidebar(false)}>{sidebarContent}</Modal>}
     <main className="main" hidden={page !== 'home'}>

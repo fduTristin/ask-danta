@@ -36,7 +36,17 @@ export function Schedule() {
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, []);
-  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 36; }, [start, view]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 760px)');
+    const reset = () => { if (scroller.current) scroller.current.scrollTop = view === 'week' && !narrow.matches ? 36 : 0; };
+    reset(); narrow.addEventListener('change', reset);
+    return () => narrow.removeEventListener('change', reset);
+  }, [start, view, loading]);
   function openEvent(event: ScheduleEvent) { setSelected(event); setDeleting(false); setError(''); }
   async function remove() {
     if (!selected || working) return;
@@ -46,16 +56,14 @@ export function Schedule() {
     finally { setWorking(false); }
   }
   return <main className="schedule-page" aria-label="日程表">
-    <header className="schedule-heading"><div><h1>日程</h1><p>课表与考试安排</p></div><div className="schedule-actions"><button onClick={() => setSyncOpen(true)}><RefreshCw />教务同步</button><button className="schedule-primary" disabled={loading} onClick={() => setEditor('new')}><Plus />添加日程</button></div></header>
+    <header className="schedule-heading"><h1>日程</h1><div className="schedule-actions"><button onClick={() => setSyncOpen(true)}><RefreshCw />教务同步</button><button className="schedule-primary" disabled={loading} onClick={() => setEditor('new')}><Plus />添加日程</button></div></header>
     <div className="schedule-toolbar">
       <div className="schedule-date-nav"><button aria-label="上一周" onClick={() => setAnchor(addDays(anchor, -7))}><ChevronLeft /></button><button aria-label="下一周" onClick={() => setAnchor(addDays(anchor, 7))}><ChevronRight /></button><button className="today-button" onClick={() => setAnchor(today())}>今天</button><label className="schedule-date-label"><span>{start.replaceAll('-', '.')} — {days[6].slice(5).replace('-', '.')}</span><input type="date" aria-label="跳转日期" value={anchor} onChange={event => { if (event.target.value) setAnchor(event.target.value); }} /></label></div>
       <div className="schedule-options"><select aria-label="日程类型筛选" value={filter} onChange={event => setFilter(event.target.value as typeof filter)}><option value="all">全部日程</option><option value="course">仅课表</option><option value="exam">仅考试</option></select><div className="schedule-view-switch" aria-label="显示方式"><button aria-label="周视图" aria-pressed={view === 'week'} onClick={() => setView('week')}><CalendarRange /><span>周</span></button><button aria-label="列表视图" aria-pressed={view === 'list'} onClick={() => setView('list')}><List /><span>列表</span></button></div></div>
     </div>
     {error && !selected && <div className="schedule-feedback inline-error" role="alert">{error}<button onClick={() => void load()}>重新加载</button></div>}
     {notice && <p className="schedule-feedback" role="status">{notice}</p>}
-    <div className="schedule-meta"><div><span className="course-legend">课程</span><span className="exam-legend">考试</span><span>本周 {events.length} 项</span></div><span>{data.sync ? `上次同步 ${data.sync.updated_at.slice(0, 16).replace('T', ' ')}` : '尚未同步教务日程'} · 北京时间</span></div>
     {loading ? <div className="schedule-empty" role="status"><RefreshCw /><h2>正在读取日程</h2></div> : <>
-      {!data.events.length && <div className="schedule-onboarding"><CalendarDays /><div><strong>把这一周安排好</strong><p>从教务系统同步课表与考试，也可以手动添加日程。</p></div><button onClick={() => setSyncOpen(true)}>连接教务系统</button></div>}
       <div className={`schedule-calendar ${view === 'list' ? 'is-list' : ''}`} ref={scroller}>
         <div className="week-calendar">
           <div className="week-header"><span className="time-zone">时间</span>{days.map((day, index) => <div key={day} className={day === today() ? 'is-today' : ''}><span>{weekdays[index]}</span><strong>{Number(day.slice(-2))}</strong></div>)}</div>
@@ -76,7 +84,7 @@ export function Schedule() {
           </div>
         </div>
         <div className="schedule-list">
-          {!events.length && <div className="schedule-empty"><CalendarDays /><h2>这一周暂无{filter === 'exam' ? '考试' : filter === 'course' ? '课程' : '日程'}</h2><p>切换周次查看其他安排，或添加新的日程。</p></div>}
+          {!events.length && <div className="schedule-empty"><CalendarDays /><h2>这一周暂无{filter === 'exam' ? '考试' : filter === 'course' ? '课程' : '日程'}</h2></div>}
           {days.map((day, index) => {
             const items = events.filter(event => event.start.startsWith(day));
             return items.length > 0 && <section key={day}><h2>{day.slice(5).replace('-', '月')}日 <span>{weekdays[index]}{day === today() ? ' · 今天' : ''}</span></h2>{items.map(event => <button className={`schedule-list-event ${event.kind}`} key={`${event.id}-${event.start}`} onClick={() => openEvent(event)}><span className="event-time">{timeLabel(event)}</span>{event.kind === 'course' ? <BookOpen /> : <GraduationCap />}<span className="event-description"><strong>{event.title}</strong><small>{event.location || '地点待定'}{event.teacher && ` · ${event.teacher}`}</small></span><span className="event-kind">{event.kind === 'course' ? '课程' : '考试'}</span></button>)}</section>;
@@ -89,7 +97,7 @@ export function Schedule() {
       {selected.source === 'manual' && <div className="modal-actions">{deleting ? <><button disabled={working} onClick={() => setDeleting(false)}>取消</button><button className="danger" disabled={working} onClick={() => void remove()}>{working ? '删除中…' : '确认删除'}</button></> : <><button className="danger" onClick={() => setDeleting(true)}>删除</button><button className="primary" onClick={() => { setEditor(data.events.find(item => item.id === selected.id)!); setSelected(null); }}>编辑日程</button></>}</div>}
     </Modal>}
     {editor && <EventEditor event={editor === 'new' ? undefined : editor} date={anchor} close={() => setEditor(null)} saved={value => { setData(value); setEditor(null); setNotice('日程已保存。'); }} />}
-    {syncOpen && <SyncDialog current={data} close={() => setSyncOpen(false)} saved={value => { setData(value); setNotice('日程已更新，手动添加的安排已保留。'); }} />}
+    {syncOpen && <SyncDialog current={data} close={() => setSyncOpen(false)} saved={value => { setData(value); setNotice('同步完成。'); }} />}
   </main>;
 }
 
@@ -152,11 +160,11 @@ function SyncDialog({ current, close, saved }: { current: ScheduleData; close: (
     finally { setBusy(false); }
   }
   return <Modal title="教务同步" close={close} locked={busy} className="schedule-modal">
-    <p>在学校页面完成登录，再将当前学期的安排同步到本机。</p>
+    {current.sync && <p className="schedule-sync-time">上次同步 {current.sync.updated_at.slice(0, 16).replace('T', ' ')}</p>}
     <fieldset disabled={busy} className="schedule-fields"><label>教务系统<select value={system} onChange={e => { setSystem(e.target.value as AcademicSystem); setMessage(''); setError(''); }}><option value="undergraduate">本科生教务系统</option><option value="postgraduate">研究生选课系统</option><option value="postgraduate_backup">研究生选课系统（备用入口）</option></select></label>
       {system !== 'undergraduate' && <><label>学期第一周的周一<input type="date" required value={first} onChange={e => setFirst(e.target.value)} /></label><p className="notice">研究生系统仅同步课表，考试安排请手动添加。</p></>}
     </fieldset>
-    <p className="schedule-privacy">日程仅保存在本机，不发送给问答模型。重新同步会替换已有教务日程，保留手动日程；更换账号前请退出教务登录。</p>
+    <details className="schedule-privacy"><summary>同步说明</summary><p>重新同步会替换教务日程，保留手动日程。更换账号前请退出教务登录。日程仅保存在本机，不发送给问答模型。</p></details>
     {!window.academic && <p className="notice">教务登录需要使用桌面版；网页版可查看和手动管理日程。</p>}
     {error && <p className="inline-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}{current.sync?.warnings.map(text => <p className="notice" key={text}>{text}</p>)}
     <div className="modal-actions"><button disabled={busy || !window.academic} onClick={() => void action('login')}>打开教务登录</button><button className="primary" disabled={busy || !window.academic} onClick={() => void action('sync')}>{busy ? '处理中…' : '登录完成，开始同步'}</button></div>
