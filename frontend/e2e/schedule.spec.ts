@@ -39,7 +39,7 @@ test('imported timetable and icon-only navigation match the reported layout', as
   await expect(page.getByRole('button', { name: '本周', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('跳转日期')).toHaveCount(0);
   await expect(page.locator('.week-header')).not.toContainText('时间');
-  await expect(page.locator('.week-header strong').first()).toHaveText('11 月 23 号');
+  await expect(page.locator('.week-header strong').first()).toHaveText('11/23');
   await expect(page.locator('.calendar-event')).toHaveCount(2);
   await expect(page.locator('.calendar-event').first()).toContainText('09:55–12:30');
   await page.locator('.calendar-event').first().click();
@@ -174,7 +174,7 @@ test('teaching weeks, quick add and exams across weeks', async ({ page }) => {
   await page.getByRole('button', { name: '日程', exact: true }).click();
   await expect(page.getByLabel('教学周')).toHaveValue('12');
   await page.getByLabel('教学周').selectOption('1');
-  await expect(page.locator('.week-header strong').first()).toHaveText('9 月 7 号');
+  await expect(page.locator('.week-header strong').first()).toHaveText('9/7');
   await page.getByLabel('教学周').selectOption('12');
   await expect(page.getByLabel('教学周')).toHaveValue('12');
   const day = page.locator('.week-day').first();

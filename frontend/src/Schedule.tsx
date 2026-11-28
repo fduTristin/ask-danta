@@ -93,7 +93,7 @@ export function Schedule() {
     {loading ? <div className="schedule-empty" role="status"><RefreshCw /><h2>正在读取日程</h2></div> : <>
       <div className={`schedule-calendar ${view === 'list' || filter === 'exam' ? 'is-list' : ''}`} ref={scroller}>
         <div className="week-calendar">
-          <div className="week-header"><span aria-hidden="true" />{days.map((day, index) => <div key={day} className={day === today() ? 'is-today' : ''}><span>{weekdays[index]}</span><strong>{Number(day.slice(5, 7))} 月 {Number(day.slice(-2))} 号</strong></div>)}</div>
+          <div className="week-header"><span aria-hidden="true" />{days.map((day, index) => <div key={day} className={day === today() ? 'is-today' : ''}><span>{weekdays[index]}</span><strong>{Number(day.slice(5, 7))}/{Number(day.slice(-2))}</strong></div>)}</div>
           <div className="week-body" style={{ height: hours.length * 56 }}><div className="hour-labels">{hours.map(hour => <div key={hour}><span>{String(hour).padStart(2, '0')}:00</span></div>)}</div>
             {days.map(day => {
               const items = events.filter(event => event.start.startsWith(day));
