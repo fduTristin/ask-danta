@@ -2,6 +2,10 @@ import { test, expect } from '@playwright/test';
 import { mergeCourseSlots, positionEvents } from '../src/schedule-data';
 import type { ScheduleEvent } from '../src/schedule-data';
 
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-29T12:00:00+08:00'));
+});
+
 const importedSlot = (id: string, start: string, end: string, overrides: Partial<ScheduleEvent> = {}): ScheduleEvent => ({ id, source: 'academic', kind: 'course', title: '合成机器学习', start: `2026-11-23T${start}:00`, end: `2026-11-23T${end}:00`, location: '合成教室', teacher: '合成教师', notes: '', repeat_until: null, ...overrides });
 
 test('consecutive imported slots merge without changing stored events or unrelated schedules', () => {
@@ -32,7 +36,10 @@ test('imported timetable and icon-only navigation match the reported layout', as
   await page.screenshot({ path: '../.private/verification/home-icon-navigation.png' });
   await nav.getByRole('button', { name: '日程', exact: true }).click();
   await expect(nav.getByRole('button', { name: '日程', exact: true }).locator('svg')).toHaveCSS('color', 'rgb(17, 17, 17)');
-  await page.getByLabel('跳转日期').fill('2026-11-23');
+  await expect(page.getByRole('button', { name: '本周', exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('跳转日期')).toHaveCount(0);
+  await expect(page.locator('.week-header')).not.toContainText('时间');
+  await expect(page.locator('.week-header strong').first()).toHaveText('11 月 23 号');
   await expect(page.locator('.calendar-event')).toHaveCount(2);
   await expect(page.locator('.calendar-event').first()).toContainText('09:55–12:30');
   await page.locator('.calendar-event').first().click();
@@ -56,7 +63,7 @@ test('schedule navigation, manual recurrence, persistence and narrow layout', as
   await input.fill('保留这条草稿');
   await page.getByRole('button', { name: '日程', exact: true }).click();
   await expect(page.getByRole('main', { name: '日程表' })).toBeVisible();
-  await page.getByLabel('跳转日期').fill('2026-11-30');
+  await page.getByRole('button', { name: '下一周', exact: true }).click();
   await page.getByRole('button', { name: '添加日程', exact: true }).click();
   await page.getByLabel('名称', { exact: true }).fill('合成课程');
   await page.getByLabel('地点', { exact: true }).fill('合成教室');
@@ -71,7 +78,7 @@ test('schedule navigation, manual recurrence, persistence and narrow layout', as
   await expect(input).toHaveValue('保留这条草稿');
   await page.reload();
   await page.getByRole('button', { name: '日程', exact: true }).click();
-  await page.getByLabel('跳转日期').fill('2026-11-30');
+  await page.getByRole('button', { name: '下一周', exact: true }).click();
   await expect(page.locator('.calendar-event')).toContainText('合成课程');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: '../.private/verification/schedule-desktop.png' });
@@ -132,7 +139,6 @@ for (const platform of ['Web', 'desktop']) test(`${platform} academic connection
   await page.goto('/');
   if (platform === 'Web') expect(await page.evaluate(() => window.academic)).toBeUndefined();
   await page.getByRole('button', { name: '日程', exact: true }).click();
-  await page.getByLabel('跳转日期').fill('2026-11-23');
   await page.getByRole('button', { name: '教务同步', exact: true }).click();
   await page.getByRole('combobox', { name: /^教务系统/ }).selectOption('postgraduate');
   await page.getByLabel('学期第一周的周一').fill('2026-09-07');
@@ -159,7 +165,6 @@ for (const platform of ['Web', 'desktop']) test(`${platform} academic connection
 });
 
 test('teaching weeks, quick add and exams across weeks', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-11-29T12:00:00+08:00') });
   const data = { events: [importedSlot('course', '09:55', '12:30'),
     importedSlot('future-exam', '09:00', '11:00', { title: '下月考试', kind: 'exam', start: '2026-12-15T09:00:00', end: '2026-12-15T11:00:00' }),
     importedSlot('past-exam', '09:00', '11:00', { title: '已结束考试', kind: 'exam' })],
@@ -169,8 +174,8 @@ test('teaching weeks, quick add and exams across weeks', async ({ page }) => {
   await page.getByRole('button', { name: '日程', exact: true }).click();
   await expect(page.getByLabel('教学周')).toHaveValue('12');
   await page.getByLabel('教学周').selectOption('1');
-  await expect(page.getByLabel('跳转日期')).toHaveValue('2026-09-07');
-  await page.getByRole('button', { name: '本周', exact: true }).click();
+  await expect(page.locator('.week-header strong').first()).toHaveText('9 月 7 号');
+  await page.getByLabel('教学周').selectOption('12');
   await expect(page.getByLabel('教学周')).toHaveValue('12');
   const day = page.locator('.week-day').first();
   await day.focus();
@@ -209,7 +214,7 @@ test('courses and exams share a readable week with filters and desktop sync feed
   });
   await page.goto('/');
   await page.getByRole('button', { name: '日程', exact: true }).click();
-  await page.getByLabel('跳转日期').fill('2026-11-30');
+  await page.getByRole('button', { name: '下一周', exact: true }).click();
   await expect(page.locator('.calendar-event')).toHaveCount(6);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('heading', { name: '日程', exact: true }).click();
