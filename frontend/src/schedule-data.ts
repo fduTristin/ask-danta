@@ -2,14 +2,15 @@ export type ScheduleEvent = {
   id: string; source: 'manual' | 'academic'; kind: 'course' | 'exam'; title: string;
   start: string; end: string; location: string; teacher: string; notes: string; repeat_until: string | null;
 };
-export type ScheduleData = { events: ScheduleEvent[]; sync: null | { system: string; semester_start: string; updated_at: string; warnings: string[] } };
+export type ScheduleData = { events: ScheduleEvent[]; sync: null | { system: string; semester_start: string; updated_at: string; warnings: string[]; remembered?: boolean } };
+export type SyncOptions = { system: AcademicSystem; semester_start?: string; remember_login?: boolean };
 export type AcademicSystem = 'undergraduate' | 'postgraduate' | 'postgraduate_backup';
 declare global {
   interface Window {
     desktop?: { platform: string };
     academic?: {
       login: (system: AcademicSystem) => Promise<{ ok?: boolean; error?: string }>;
-      sync: (options: { system: AcademicSystem; semester_start?: string }) => Promise<{ data?: ScheduleData; error?: string }>;
+      sync: (options: SyncOptions) => Promise<{ data?: ScheduleData; error?: string; status?: number }>;
       logout: () => Promise<{ ok?: boolean; error?: string }>;
     };
   }

@@ -27,6 +27,7 @@ from .progress import Progress
 from .schedule import EventInput, ScheduleStore
 from .academic import SyncOptions, SyncRequest, fetch_schedule
 from .academic_browser import AcademicBrowser
+from .academic_session import AcademicSessionStore
 import sqlite3
 
 
@@ -52,6 +53,7 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
             app.state.schedule = ScheduleStore(settings.sessions_path.parent / "schedule.sqlite3")
             app.state.schedule_syncing = False
             app.state.academic_browser = AcademicBrowser()
+            app.state.academic_session = AcademicSessionStore(settings.sessions_path.parent / "academic-session.enc")
             app.state.active_tasks = {}
             app.state.cancellations = {}
             try:
@@ -154,8 +156,40 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
     async def academic_logout():
         if app.state.schedule_syncing:
             raise HTTPException(409, "请等待同步完成后再退出。")
+        await asyncio.to_thread(app.state.academic_session.clear)
         await app.state.academic_browser.command("logout")
         return {"ok": True}
+
+    async def sync_and_remember(body: SyncRequest):
+        events, meta = await fetch_schedule(body, transport)
+        remembered = await asyncio.to_thread(app.state.academic_session.save, body)
+        meta["remembered"] = remembered
+        if body.remember_login and not remembered:
+            meta["warnings"].append("本次同步已完成，但系统钥匙串不可用，登录仅在本次运行期间保留。")
+        return app.state.schedule.replace_sync(events, meta)
+
+    @app.post("/api/schedule/sync-saved")
+    async def synchronize_saved_schedule(body: SyncOptions):
+        if app.state.schedule_syncing:
+            raise HTTPException(409, "日程正在同步，请稍候。")
+        app.state.schedule_syncing = True
+        try:
+            auth = await asyncio.to_thread(app.state.academic_session.load, body.system)
+            auth.semester_start = body.semester_start
+            auth.remember_login = body.remember_login
+            return await sync_and_remember(auth)
+        except HTTPException as exc:
+            if exc.status_code == 401:
+                # Only clear this system's rejected session, not another account selection.
+                try:
+                    await asyncio.to_thread(app.state.academic_session.load, body.system)
+                except HTTPException:
+                    pass
+                else:
+                    await asyncio.to_thread(app.state.academic_session.clear)
+            raise
+        finally:
+            app.state.schedule_syncing = False
 
     @app.post("/api/schedule/sync-session")
     async def synchronize_browser_schedule(body: SyncOptions):
@@ -165,8 +199,7 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
         try:
             session = await app.state.academic_browser.command("cookies", body.system)
             auth = SyncRequest(**body.model_dump(), cookies=session["cookies"])
-            events, meta = await fetch_schedule(auth, transport)
-            return app.state.schedule.replace_sync(events, meta)
+            return await sync_and_remember(auth)
         finally:
             app.state.schedule_syncing = False
 
@@ -176,8 +209,7 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
             raise HTTPException(409, "日程正在同步，请稍候。")
         app.state.schedule_syncing = True
         try:
-            events, meta = await fetch_schedule(body, transport)
-            return app.state.schedule.replace_sync(events, meta)
+            return await sync_and_remember(body)
         finally:
             app.state.schedule_syncing = False
 

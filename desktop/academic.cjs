@@ -49,12 +49,12 @@ function registerAcademic(origin, token, parent) {
       const cookies = await isolated.cookies.get({ url: services[options.system] });
       const response = await fetch(`${origin}/api/schedule/sync`, {
         method: 'POST', headers: { 'x-desktop-token': token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ system: options.system, semester_start: options.semester_start || null,
+        body: JSON.stringify({ system: options.system, semester_start: options.semester_start || null, remember_login: options.remember_login === true,
           cookies: cookies.map(({ name, value, domain, path, secure }) => ({ name, value, domain, path, secure })) }),
         signal: AbortSignal.timeout(90000),
       });
       const data = await response.json();
-      if (!response.ok) return { error: typeof data.detail === 'string' ? data.detail : '同步失败，请重新登录后重试。' };
+      if (!response.ok) return { error: typeof data.detail === 'string' ? data.detail : '同步失败，请重新登录后重试。', status: response.status };
       if (loginWindow && !loginWindow.isDestroyed()) loginWindow.close();
       return { data };
     } catch { return { error: '同步连接中断，请重新加载日程检查结果后重试。' }; }
@@ -65,6 +65,10 @@ function registerAcademic(origin, token, parent) {
     if (syncing) return { error: '请等待同步完成后再退出。' };
     if (loginWindow && !loginWindow.isDestroyed()) loginWindow.close();
     await isolated.clearStorageData();
+    const response = await fetch(`${origin}/api/schedule/logout`, {
+      method: 'POST', headers: { 'x-desktop-token': token, 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (!response.ok) return { error: '退出未完成，请重试。' };
     return { ok: true };
   });
 }

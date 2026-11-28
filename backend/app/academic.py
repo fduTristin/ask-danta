@@ -1,7 +1,7 @@
 """Read Fudan schedule formats documented by the local DanXi implementation.
 
 Authentication stays in an isolated local university browser session.
-Cookies are scoped to fixed academic hosts and exist only during a sync request.
+Cookies are scoped to fixed academic hosts; verified sessions may be encrypted locally.
 """
 from datetime import date, datetime, time, timedelta
 from html.parser import HTMLParser
@@ -33,6 +33,7 @@ class SyncOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
     system: Literal["undergraduate", "postgraduate", "postgraduate_backup"]
     semester_start: date | None = None
+    remember_login: bool = False
 
 
 class SyncRequest(SyncOptions):
@@ -211,6 +212,9 @@ async def fetch_schedule(body: SyncRequest, transport=None):
                 warnings.append("研究生系统本次仅同步课表，考试安排请手动补充。")
             if len(events) > 5000:
                 raise ValueError("Too many events")
+            # Persist rotations received during the successful, verified request.
+            body.cookies = [Cookie(name=c.name, value=c.value, domain=c.domain, path=c.path, secure=c.secure) for c in client.cookies.jar
+                            if c.domain.lstrip('.') in {host, "fudan.edu.cn" if host.endswith('.fudan.edu.cn') else "fudan.sh.cn"}]
             return events, {"system": body.system, "semester_start": first.isoformat(), "updated_at": datetime.now().isoformat(), "warnings": warnings}
         except httpx.HTTPError:
             raise HTTPException(502, "暂时无法读取教务系统，请检查校园网络后重试。原有日程已保留。") from None

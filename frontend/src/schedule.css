@@ -116,3 +116,13 @@
 .schedule-sync-time { color: var(--muted); font-size: 13px; }
 .schedule-privacy summary { cursor: pointer; width: fit-content; }
 .schedule-privacy p { margin: 8px 0 0; }
+.teaching-week { border: 0; border-radius: 7px; background: #f4f4f4; color: inherit; font: inherit; padding: 7px 10px; }
+.schedule-filter { display: flex; gap: 3px; border-bottom: 1px solid var(--border); }
+.schedule-filter button { border-radius: 0; padding: 7px 12px; font-size: 14px; border-bottom: 2px solid transparent; }
+.schedule-filter button[aria-pressed="true"] { color: #202020; border-bottom-color: #202020; }
+.past-exams { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+.past-exams input { margin: 0; width: 15px; height: 15px; }
+.week-day:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.is-spinning { animation: schedule-spin 1s linear infinite; }
+@keyframes schedule-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .is-spinning { animation: none; } }

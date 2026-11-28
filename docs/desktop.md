@@ -14,6 +14,7 @@
 | `npm run desktop:dist` | 构建当前平台安装包，输出到 `release/`。 |
 | `npm run desktop:smoke` | 使用临时用户目录验证源码 Electron 启动、页面及设置 API，完成后退出。需先构建前端。 |
 | `uv run --frozen python scripts/check_desktop.py` | 验证已构建的独立后端、静态资源、访问限制及退出行为。 |
+| `uv run --frozen python scripts/check_desktop.py --academic-session` | 额外验证打包后端读取系统钥匙串、恢复加密教务会话和退出清理；需要可用的系统钥匙串，仅使用合成 Cookie，不访问学校服务。 |
 
 Python 后端须在目标系统和目标架构上构建。不要在 Windows 构建后直接指定 `--mac` 或 `--linux`，否则会带入错误平台的后端。GitHub Actions 使用独立原生 runner 构建 Windows x64（NSIS EXE）、Linux x64（AppImage、deb）、macOS Intel x64 与 Apple Silicon arm64（DMG、ZIP）。Linux AppImage 运行环境需要 FUSE；也可使用 deb。
 
@@ -23,7 +24,7 @@ Python 后端须在目标系统和目标架构上构建。不要在 Windows 构�
 
 本机网络若无法下载 GitHub 的 Electron 二进制，可在当前终端临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 和 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/` 后重试。Electron 安装失败时运行 `npx install-electron`；已安装的 Electron 可通过 `npx electron-builder --publish never --config.electronDist=node_modules/electron/dist` 复用（先运行 `npm run build`）。镜像为第三方下载来源，Electron 下载仍使用包内校验和；这些设置不写入仓库或全局环境。
 
-桌面数据保存在 Electron `userData` 下的 `.private/`，包括 `settings.json`、`campus-tokens.json`、`history/chat.sqlite3` 和 `history/schedule.sqlite3`。教务登录使用独立的非持久化浏览器会话，学校密码不经应用表单或模型；同步时仅将对应教务域的会话 Cookie 传给本机后端，完成后不在后端保存。默认目录为：
+桌面数据保存在 Electron `userData` 下的 `.private/`，包括 `settings.json`、`campus-tokens.json`、`history/chat.sqlite3` 和 `history/schedule.sqlite3`。教务登录使用独立浏览器会话，学校密码不经应用表单或模型；勾选“记住登录”后，验证成功的 Cookie 加密保存在 `history/academic-session.enc`，密钥由系统钥匙串保管。默认目录为：
 
 - Windows：`%APPDATA%/ask-danta/.private/`
 - macOS：`~/Library/Application Support/ask-danta/.private/`
@@ -31,7 +32,9 @@ Python 后端须在目标系统和目标架构上构建。不要在 Windows 构�
 
 源码浏览器开发仍使用仓库的 `.private/`。桌面版不自动导入开发凭据或会话。需要迁移时先退出两端应用，再将开发 `.private/` 的内容复制到桌面数据目录。安装升级保留用户数据，安装包不包含本地密钥、会话、`.env` 或源码开发依赖。
 
-两端保持功能一致。Web 教务登录通过本机后端管理的 Chromium 临时会话完成，浏览器依赖由 `scripts/setup.py` 安装；Cookie 只通过子进程管道交给后端，不返回 Web 页面。桌面端继续使用 Electron 的临时会话，无需额外安装 Chromium。Web 关闭标签页不会退出教务会话，点击“退出教务登录”或停止后端可清理会话。实现参考 Playwright 的[临时浏览器上下文](https://playwright.dev/docs/api/class-browsercontext)和[浏览器安装](https://playwright.dev/docs/browsers)文档。
+两端保持功能一致。Web 教务登录通过本机后端管理的 Chromium 临时会话完成，浏览器依赖由 `scripts/setup.py` 安装；Cookie 只通过子进程管道交给后端，不返回 Web 页面。桌面端继续使用 Electron 的临时会话，无需额外安装 Chromium。两端共享后端的加密会话保存与复用逻辑，关闭窗口、停止服务后仍可复用已记住的有效会话；“退出教务登录”清除内存和加密会话文件，学校拒绝旧会话时要求重新登录。不同数据目录的加密密钥相互独立，复制数据库不会迁移教务登录。系统钥匙串不可用时不写明文凭据，同步仍可继续。
+
+实现参考 Playwright 的[临时浏览器上下文](https://playwright.dev/docs/api/class-browsercontext)、[浏览器安装](https://playwright.dev/docs/browsers)、[Fernet 加密](https://cryptography.io/en/latest/fernet/)及 [keyring 系统钥匙串](https://keyring.readthedocs.io/en/latest/)文档。
 
 ## GitHub Actions 与 Release
 
