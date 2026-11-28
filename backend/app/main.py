@@ -25,7 +25,8 @@ from .campus_auth import CampusError, CampusLoginRequest
 from .sessions import SessionStore, SessionStorageError, SessionUpdate, SessionFork, SessionEdit, fork_session
 from .progress import Progress
 from .schedule import EventInput, ScheduleStore
-from .academic import SyncRequest, fetch_schedule
+from .academic import SyncOptions, SyncRequest, fetch_schedule
+from .academic_browser import AcademicBrowser
 import sqlite3
 
 
@@ -50,11 +51,13 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
             app.state.sessions = app.state.store.load()
             app.state.schedule = ScheduleStore(settings.sessions_path.parent / "schedule.sqlite3")
             app.state.schedule_syncing = False
+            app.state.academic_browser = AcademicBrowser()
             app.state.active_tasks = {}
             app.state.cancellations = {}
             try:
                 yield
             finally:
+                await app.state.academic_browser.close()
                 tasks = list(app.state.active_tasks.values())
                 for task in tasks:
                     task.cancel()
@@ -139,6 +142,33 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
         if app.state.schedule_syncing:
             raise HTTPException(409, "请等待同步完成后再移除。")
         return app.state.schedule.clear_sync()
+
+    @app.post("/api/schedule/login")
+    async def academic_login(body: SyncOptions):
+        if app.state.schedule_syncing:
+            raise HTTPException(409, "请等待同步完成后再登录。")
+        await app.state.academic_browser.command("login", body.system)
+        return {"ok": True}
+
+    @app.post("/api/schedule/logout")
+    async def academic_logout():
+        if app.state.schedule_syncing:
+            raise HTTPException(409, "请等待同步完成后再退出。")
+        await app.state.academic_browser.command("logout")
+        return {"ok": True}
+
+    @app.post("/api/schedule/sync-session")
+    async def synchronize_browser_schedule(body: SyncOptions):
+        if app.state.schedule_syncing:
+            raise HTTPException(409, "日程正在同步，请稍候。")
+        app.state.schedule_syncing = True
+        try:
+            session = await app.state.academic_browser.command("cookies", body.system)
+            auth = SyncRequest(**body.model_dump(), cookies=session["cookies"])
+            events, meta = await fetch_schedule(auth, transport)
+            return app.state.schedule.replace_sync(events, meta)
+        finally:
+            app.state.schedule_syncing = False
 
     @app.post("/api/schedule/sync")
     async def synchronize_schedule(body: SyncRequest):

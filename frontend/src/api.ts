@@ -20,10 +20,10 @@ export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
-export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+export async function api<T>(path: string, method = 'GET', data?: unknown, timeoutMs = 12_000): Promise<T> {
   const response = await fetch(path, {
     method, headers: data === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: data === undefined ? undefined : JSON.stringify(data), signal: AbortSignal.timeout(12_000), cache: 'no-store',
+    body: data === undefined ? undefined : JSON.stringify(data), signal: AbortSignal.timeout(timeoutMs), cache: 'no-store',
   });
   if (response.status === 204) return undefined as T;
   const body = await response.json().catch(() => null);

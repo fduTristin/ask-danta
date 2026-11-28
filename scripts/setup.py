@@ -15,6 +15,7 @@ def main() -> int:
         return 1
     subprocess.run([uv, "sync", "--frozen"], cwd=ROOT, check=True)
     subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=ROOT / "frontend", check=True)
+    subprocess.run([shutil.which("node"), str(ROOT / "frontend/node_modules/playwright/cli.js"), "install", "chromium"], cwd=ROOT, check=True)
     print("Ready. Run: python scripts/dev.py, then configure services in Settings.")
     return 0
 

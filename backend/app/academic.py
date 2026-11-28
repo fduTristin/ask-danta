@@ -1,6 +1,6 @@
 """Read Fudan schedule formats documented by the local DanXi implementation.
 
-Authentication stays in the desktop's isolated university browser session.
+Authentication stays in an isolated local university browser session.
 Cookies are scoped to fixed academic hosts and exist only during a sync request.
 """
 from datetime import date, datetime, time, timedelta
@@ -11,7 +11,7 @@ from typing import Literal
 
 import httpx
 from fastapi import HTTPException
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from .schedule import EventInput
 
@@ -29,9 +29,13 @@ class Cookie(BaseModel):
     secure: bool = False
 
 
-class SyncRequest(BaseModel):
+class SyncOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     system: Literal["undergraduate", "postgraduate", "postgraduate_backup"]
     semester_start: date | None = None
+
+
+class SyncRequest(SyncOptions):
     cookies: list[Cookie] = Field(max_length=100)
 
 

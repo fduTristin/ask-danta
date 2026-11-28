@@ -139,14 +139,17 @@ function SyncDialog({ current, close, saved }: { current: ScheduleData; close: (
     setBusy(true); setError(''); setMessage('');
     try {
       if (kind === 'clear') { saved(await api<ScheduleData>('/api/schedule/imported', 'DELETE')); setClear(false); setMessage('已移除教务日程，手动日程已保留。'); return; }
-      if (!window.academic) throw new Error('请在 Ask Danta 桌面版中连接教务系统。网页版支持查看和手动管理日程。');
       if (kind === 'sync') {
         if (system !== 'undergraduate' && (!first || new Date(first + 'T12:00:00').getDay() !== 1)) throw new Error('请选择学期第一周的周一日期。');
-        const result = await window.academic.sync({ system, semester_start: first || undefined });
+        const options = { system, semester_start: first || undefined };
+        const result = window.academic ? await window.academic.sync(options)
+          : { data: await api<ScheduleData>('/api/schedule/sync-session', 'POST', options, 90_000) };
         if (result.error || !result.data) throw new Error(result.error || '同步失败。');
         saved(result.data); setMessage(`同步完成，共 ${result.data.events.filter(item => item.source === 'academic').length} 项安排。`);
       } else {
-        const result = kind === 'login' ? await window.academic.login(system) : await window.academic.logout();
+        const result = window.academic
+          ? (kind === 'login' ? await window.academic.login(system) : await window.academic.logout())
+          : await api<{ ok?: boolean; error?: string }>(`/api/schedule/${kind}`, 'POST', kind === 'login' ? { system } : {}, 60_000);
         if (result.error) throw new Error(result.error);
         setMessage(kind === 'login' ? '请在教务窗口完成登录，进入课表页面后返回此处同步。' : '已退出教务登录，本地日程仍保留。');
       }
@@ -159,10 +162,9 @@ function SyncDialog({ current, close, saved }: { current: ScheduleData; close: (
       {system !== 'undergraduate' && <><label>学期第一周的周一<input type="date" required value={first} onChange={e => setFirst(e.target.value)} /></label><p className="notice">研究生系统仅同步课表，考试安排请手动添加。</p></>}
     </fieldset>
     <details className="schedule-privacy"><summary>同步说明</summary><p>重新同步会替换教务日程，保留手动日程。更换账号前请退出教务登录。日程仅保存在本机，不发送给问答模型。</p></details>
-    {!window.academic && <p className="notice">教务登录需要使用桌面版；网页版可查看和手动管理日程。</p>}
     {error && <p className="inline-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}{current.sync?.warnings.map(text => <p className="notice" key={text}>{text}</p>)}
-    <div className="modal-actions"><button disabled={busy || !window.academic} onClick={() => void action('login')}>打开教务登录</button><button className="primary" disabled={busy || !window.academic} onClick={() => void action('sync')}>{busy ? '处理中…' : '登录完成，开始同步'}</button></div>
-    <div className="schedule-sync-footer"><button disabled={busy || !window.academic} onClick={() => void action('logout')}>退出教务登录</button>{current.sync && <button className="danger" disabled={busy} onClick={() => setClear(true)}>移除已同步日程</button>}</div>
+    <div className="modal-actions"><button disabled={busy} onClick={() => void action('login')}>打开教务登录</button><button className="primary" disabled={busy} onClick={() => void action('sync')}>{busy ? '处理中…' : '登录完成，开始同步'}</button></div>
+    <div className="schedule-sync-footer"><button disabled={busy} onClick={() => void action('logout')}>退出教务登录</button>{current.sync && <button className="danger" disabled={busy} onClick={() => setClear(true)}>移除已同步日程</button>}</div>
     {clear && <div className="schedule-clear"><p>移除本机已同步的全部课表与考试？手动日程会保留。</p><button disabled={busy} onClick={() => setClear(false)}>取消</button><button className="danger" disabled={busy} onClick={() => void action('clear')}>确认移除</button></div>}
   </Modal>;
 }

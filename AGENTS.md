@@ -27,6 +27,7 @@ Use Python 3.11+, uv, and Node.js 22.12+ with npm. Run from the repository root:
 
 ## UI Design and Local Release
 
+- Maintain feature parity between the Web app and the desktop app. Every new feature, behavior change, and bug fix must work in both entry points and be validated in both. Platform-specific integrations must have an equivalent implementation on the other platform; never disable a feature in Web merely because the desktop implementation uses Electron. This includes academic login and schedule synchronization. Any intentional platform limitation requires an explicit user instruction and must be documented.
 - Use the ChatGPT web and desktop interfaces as the primary references for layout, interaction, and visual hierarchy, while retaining this project's branding and Chinese UI copy.
 - After each completed change, run `npm run desktop:dist` locally and write build artifacts to `release/`. If a running application locks existing files, use a separate subdirectory under `release/`. Report the actual output path and validation results when delivering the change.
 

@@ -89,7 +89,47 @@ test('schedule navigation, manual recurrence, persistence and narrow layout', as
   await page.getByRole('button', { name: '确认删除' }).click();
   await expect(page.locator('.schedule-list-event')).toHaveCount(0);
   await page.getByRole('button', { name: '教务同步', exact: true }).click();
-  await expect(page.getByRole('button', { name: '打开教务登录' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '打开教务登录' })).toBeEnabled();
+});
+
+test('Web academic login, sync, retry and logout work without the desktop bridge', async ({ page }) => {
+  let fail = true;
+  const calls: string[] = [];
+  await page.route('**/api/schedule', route => route.fulfill({ json: { events: [], sync: null } }));
+  await page.route('**/api/schedule/login', route => {
+    expect(route.request().postDataJSON()).toEqual({ system: 'postgraduate' });
+    calls.push('login');
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/schedule/logout', route => {
+    calls.push('logout');
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/schedule/sync-session', route => {
+    expect(route.request().postDataJSON()).toEqual({ system: 'postgraduate', semester_start: '2026-09-07' });
+    calls.push('sync');
+    if (fail) return route.fulfill({ status: 401, json: { detail: '请先打开所选教务系统并完成登录。' } });
+    return route.fulfill({ json: { events: [importedSlot('web-import', '09:55', '12:30')], sync: { system: 'postgraduate', semester_start: '2026-09-07', updated_at: '2026-11-29T10:00:00', warnings: [] } } });
+  });
+  await page.goto('/');
+  expect(await page.evaluate(() => window.academic)).toBeUndefined();
+  await page.getByRole('button', { name: '日程', exact: true }).click();
+  await page.getByLabel('跳转日期').fill('2026-11-23');
+  await page.getByRole('button', { name: '教务同步', exact: true }).click();
+  await page.getByRole('combobox', { name: /^教务系统/ }).selectOption('postgraduate');
+  await page.getByLabel('学期第一周的周一').fill('2026-09-07');
+  await page.getByRole('button', { name: '登录完成，开始同步' }).click();
+  await expect(page.getByRole('alert')).toContainText('完成登录');
+  await page.getByRole('button', { name: '打开教务登录' }).click();
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('请在教务窗口完成登录');
+  fail = false;
+  await page.getByRole('button', { name: '登录完成，开始同步' }).click();
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('同步完成，共 1 项安排');
+  await page.getByRole('button', { name: '退出教务登录' }).click();
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('本地日程仍保留');
+  await page.getByRole('button', { name: '关闭教务同步' }).click();
+  await expect(page.locator('.calendar-event')).toContainText('合成机器学习');
+  expect(calls).toEqual(['sync', 'login', 'sync', 'logout']);
 });
 
 test('courses and exams share a readable week with filters and desktop sync feedback', async ({ page, request }) => {

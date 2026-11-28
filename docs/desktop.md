@@ -8,7 +8,7 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm run dev` | 原有浏览器开发模式，前端热更新。也可继续使用 `python scripts/dev.py`。 |
+| `npm run dev` | 浏览器开发模式，前端热更新，包含教务登录与同步。也可使用 `python scripts/dev.py`。 |
 | `npm run desktop:dev` | 构建前端，使用源码后端启动 Electron；修改代码后重新运行。 |
 | `npm run desktop:pack` | 构建前后端并生成当前平台的解包应用。 |
 | `npm run desktop:dist` | 构建当前平台安装包，输出到 `release/`。 |
@@ -30,6 +30,8 @@ Python 后端须在目标系统和目标架构上构建。不要在 Windows 构�
 - Linux：`~/.config/ask-danta/.private/`（受 XDG 配置影响）。
 
 源码浏览器开发仍使用仓库的 `.private/`。桌面版不自动导入开发凭据或会话。需要迁移时先退出两端应用，再将开发 `.private/` 的内容复制到桌面数据目录。安装升级保留用户数据，安装包不包含本地密钥、会话、`.env` 或源码开发依赖。
+
+两端保持功能一致。Web 教务登录通过本机后端管理的 Chromium 临时会话完成，浏览器依赖由 `scripts/setup.py` 安装；Cookie 只通过子进程管道交给后端，不返回 Web 页面。桌面端继续使用 Electron 的临时会话，无需额外安装 Chromium。Web 关闭标签页不会退出教务会话，点击“退出教务登录”或停止后端可清理会话。实现参考 Playwright 的[临时浏览器上下文](https://playwright.dev/docs/api/class-browsercontext)和[浏览器安装](https://playwright.dev/docs/browsers)文档。
 
 ## GitHub Actions 与 Release
 
