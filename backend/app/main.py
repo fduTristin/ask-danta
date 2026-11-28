@@ -24,6 +24,9 @@ from .campus import CampusService, CampusPage, CampusSearchRequest, CampusThread
 from .campus_auth import CampusError, CampusLoginRequest
 from .sessions import SessionStore, SessionStorageError, SessionUpdate, SessionFork, SessionEdit, fork_session
 from .progress import Progress
+from .schedule import EventInput, ScheduleStore
+from .academic import SyncRequest, fetch_schedule
+import sqlite3
 
 
 def create_app(settings: Settings | None = None, transport=None, *, settings_file: Path | None = None) -> FastAPI:
@@ -45,6 +48,8 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
             app.state.agent = Agent(settings, ModelService(settings, client), app.state.search, campus=app.state.campus)
             app.state.store = SessionStore(settings.sessions_path)
             app.state.sessions = app.state.store.load()
+            app.state.schedule = ScheduleStore(settings.sessions_path.parent / "schedule.sqlite3")
+            app.state.schedule_syncing = False
             app.state.active_tasks = {}
             app.state.cancellations = {}
             try:
@@ -57,6 +62,7 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
                     await asyncio.gather(*tasks, return_exceptions=True)
                 app.state.sessions.clear()
                 app.state.store.close()
+                app.state.schedule.db.close()
 
     app = FastAPI(title="Ask Danta", version="1.0.1", lifespan=lifespan)
 
@@ -67,7 +73,7 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
 
     @app.middleware("http")
     async def protect_settings(request: Request, call_next):
-        if request.url.path == "/api/settings":
+        if request.url.path == "/api/settings" or request.url.path.startswith("/api/schedule"):
             origin = request.headers.get("origin")
             try:
                 foreign = bool(origin and (urlsplit(origin).hostname != request.url.hostname or urlsplit(origin).scheme not in ("http", "https")))
@@ -75,10 +81,10 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
                 foreign = True
             if foreign or request.headers.get("sec-fetch-site") == "cross-site":
                 return JSONResponse(status_code=403, content={"detail": "请从本机应用设置页操作。"})
-            if request.method == "PATCH" and request.headers.get("content-type", "").split(";")[0] != "application/json":
+            if request.method in ("PATCH", "POST", "PUT") and request.headers.get("content-type", "").split(";")[0] != "application/json":
                 return JSONResponse(status_code=415, content={"detail": "设置请求必须使用 JSON。"})
         response = await call_next(request)
-        if request.url.path == "/api/settings":
+        if request.url.path == "/api/settings" or request.url.path.startswith("/api/schedule"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -95,6 +101,8 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(request: Request, exc: RequestValidationError):
+        if request.url.path.startswith("/api/schedule"):
+            return JSONResponse(status_code=422, content={"detail": "日程格式无效，请检查标题、起止时间和重复日期。"})
         if request.url.path == "/api/settings":
             return JSONResponse(status_code=422, content={"error": {"code": "settings_invalid", "message": "设置格式无效，请检查地址、参数范围和字段类型。"}},
                                 headers={"Cache-Control": "no-store"})
@@ -105,6 +113,43 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
                 "code": "campus_invalid_login", "message": "请输入有效邮箱和非空密码。",
             }}, headers={"Cache-Control": "no-store"})
         return await request_validation_exception_handler(request, exc)
+
+    @app.exception_handler(sqlite3.Error)
+    async def schedule_storage_error(request: Request, exc):
+        return JSONResponse(status_code=503, content={"detail": "本地数据保存失败，请检查磁盘空间后重试。"})
+
+    @app.get("/api/schedule")
+    async def read_schedule():
+        return app.state.schedule.read()
+
+    @app.post("/api/schedule/events")
+    async def create_event(body: EventInput):
+        return app.state.schedule.save(body)
+
+    @app.put("/api/schedule/events/{event_id}")
+    async def update_event(event_id: UUID, body: EventInput):
+        return app.state.schedule.save(body, str(event_id))
+
+    @app.delete("/api/schedule/events/{event_id}")
+    async def delete_event(event_id: UUID):
+        return app.state.schedule.delete(str(event_id))
+
+    @app.delete("/api/schedule/imported")
+    async def clear_imported_schedule():
+        if app.state.schedule_syncing:
+            raise HTTPException(409, "请等待同步完成后再移除。")
+        return app.state.schedule.clear_sync()
+
+    @app.post("/api/schedule/sync")
+    async def synchronize_schedule(body: SyncRequest):
+        if app.state.schedule_syncing:
+            raise HTTPException(409, "日程正在同步，请稍候。")
+        app.state.schedule_syncing = True
+        try:
+            events, meta = await fetch_schedule(body, transport)
+            return app.state.schedule.replace_sync(events, meta)
+        finally:
+            app.state.schedule_syncing = False
 
     @app.get("/api/settings")
     async def read_settings():

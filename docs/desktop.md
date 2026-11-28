@@ -23,7 +23,7 @@ Python 后端须在目标系统和目标架构上构建。不要在 Windows 构�
 
 本机网络若无法下载 GitHub 的 Electron 二进制，可在当前终端临时设置 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 和 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/` 后重试。Electron 安装失败时运行 `npx install-electron`；已安装的 Electron 可通过 `npx electron-builder --publish never --config.electronDist=node_modules/electron/dist` 复用（先运行 `npm run build`）。镜像为第三方下载来源，Electron 下载仍使用包内校验和；这些设置不写入仓库或全局环境。
 
-桌面数据保存在 Electron `userData` 下的 `.private/`，包括 `settings.json`、`campus-tokens.json` 和 `history/chat.sqlite3`。默认目录为：
+桌面数据保存在 Electron `userData` 下的 `.private/`，包括 `settings.json`、`campus-tokens.json`、`history/chat.sqlite3` 和 `history/schedule.sqlite3`。教务登录使用独立的非持久化浏览器会话，学校密码不经应用表单或模型；同步时仅将对应教务域的会话 Cookie 传给本机后端，完成后不在后端保存。默认目录为：
 
 - Windows：`%APPDATA%/ask-danta/.private/`
 - macOS：`~/Library/Application Support/ask-danta/.private/`

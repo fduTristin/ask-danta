@@ -146,3 +146,20 @@ access token 被上游以 `401` 拒绝后，用 refresh token 请求 `POST /api/
 | `campus_timeout` / `campus_unreachable` | HTTP 超时 / 网络不可达 |
 | `campus_invalid_response` / `campus_upstream_error` | 响应契约变化 / 异常 HTTP 状态 |
 | `campus_page_budget_exhausted` / `campus_request_budget_exhausted` | 工作流页数预算 / 总时长预算耗尽 |
+
+## 日程
+
+日程接口不调用模型，时间使用北京时间的无时区 ISO 字符串。返回结构为 `{events, sync}`，`sync` 为最近一次同步的系统、学期起始日、时间和提示，未同步时为 `null`。
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /api/schedule` | 读取本机课程与考试 |
+| `POST /api/schedule/events` | 添加手动日程 |
+| `PUT /api/schedule/events/{id}` | 更新手动日程 |
+| `DELETE /api/schedule/events/{id}` | 删除手动日程及其重复规则 |
+| `POST /api/schedule/sync` | 桌面主进程传入对应教务系统的临时 Cookie，读取并替换教务快照 |
+| `DELETE /api/schedule/imported` | 移除教务快照，保留手动日程 |
+
+日程字段为 `title`、`kind`（`course` 或 `exam`）、`start`、`end`、`location`、`teacher`、`notes`、可空的 `repeat_until`。起止时间需在同一天且先后有序，重复结束日最多晚于开始日 366 天；每周重复由前端按当前日期范围展开。返回记录另有 `id` 和 `source`（`manual` 或 `academic`），教务记录不支持手动编辑或删除，返回 `409`。
+
+同步支持 `undergraduate`、`postgraduate` 和 `postgraduate_backup`；研究生同步需要 `semester_start` 为学期第一周的周一。仅请求固定的教务域，最多跟随 5 次同源请求，不向认证域或其他域转发 Cookie；遇到重新登录跳转返回 `401`。本科课表和考试全部解析完成后才提交快照，失败不会覆盖旧数据。研究生只读取课表，考试需手动添加；考试时间未公布或无法识别时返回提示，不推算日期。同步不把 Cookie 写入磁盘，也不返回到前端。该接口不作为 Agent 工具开放。

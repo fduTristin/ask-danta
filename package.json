@@ -20,7 +20,7 @@
     "appId": "io.github.fdutristin.askdanta",
     "productName": "Ask Danta",
     "directories": { "output": "release" },
-    "files": ["desktop/main.cjs", "desktop/icons/*", "package.json"],
+    "files": ["desktop/*.cjs", "desktop/icons/*", "package.json"],
     "extraResources": [{ "from": "dist/ask-danta-backend", "to": "backend" }],
     "artifactName": "Ask-Danta-${version}-${os}-${arch}.${ext}",
     "win": { "target": ["nsis"], "icon": "desktop/icons/icon.ico" },

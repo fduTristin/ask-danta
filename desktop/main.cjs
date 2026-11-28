@@ -58,8 +58,9 @@ async function start() {
   session.defaultSession.setPermissionCheckHandler(() => false);
   window = new BrowserWindow({ width: 1280, height: 850, minWidth: 760, minHeight: 560, show: !smoke,
     icon: path.join(__dirname, 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
   });
+  require('./academic.cjs').registerAcademic(origin, token, window);
   // macOS normally routes editing accelerators through the application menu.
   window.webContents.on('before-input-event', (event, input) => {
     if (process.platform !== 'darwin' || input.type !== 'keyDown' || !input.meta || input.control || input.alt) return;
@@ -82,7 +83,7 @@ async function start() {
     if (Menu.getApplicationMenu() !== null || (process.platform !== 'darwin' && window.isMenuBarVisible())) {
       throw new Error('桌面菜单栏未移除。');
     }
-    const ok = await window.webContents.executeJavaScript(`fetch('/api/settings').then(r => r.ok && document.querySelector('#root').childElementCount > 0)`);
+    const ok = await window.webContents.executeJavaScript(`Promise.all([fetch('/api/settings'), fetch('/api/schedule')]).then(results => results.every(r => r.ok) && document.querySelector('#root').childElementCount > 0 && typeof window.academic?.sync === 'function' && !!document.querySelector('[aria-label="日程"]'))`);
     if (!ok) throw new Error('桌面页面验证失败。');
     console.log('Desktop smoke passed');
     app.quit();

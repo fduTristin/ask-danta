@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, PanelLeft, Settings2, Square, SquarePen } from 'lucide-react';
+import { ArrowDown, ArrowUp, PanelLeft, Settings2, Square, SquarePen, House, CalendarDays } from 'lucide-react';
+import { Schedule } from './Schedule';
 import { Answer } from './Answer';
 import { UserMessage } from './UserMessage';
 import { RunProgress } from './RunProgress';
@@ -15,6 +16,7 @@ type Run = { controller: AbortController; id: string; question: string; progress
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export function App() {
+  const [page, setPage] = useState<'home' | 'schedule'>('home');
   const [health, setHealth] = useState<Health | null>(null);
   const [connectionError, setConnectionError] = useState('');
   const [list, setList] = useState<Summary[]>([]);
@@ -208,6 +210,7 @@ export function App() {
     finally { actionLock.current = false; setWorking(false); }
   }
   function navigate(id?: string) {
+    setPage('home');
     if (id && id === sessionRef.current?.session_id) { if (mobile) setSidebar(false); return; }
     void switchTo(id);
   }
@@ -345,13 +348,14 @@ export function App() {
       <button className="history-title" aria-current={session?.session_id === item.session_id ? 'page' : undefined} title={item.title} onClick={() => navigate(item.session_id)} disabled={working}><span>{item.title}</span>{item.busy && <small aria-label="正在回答">…</small>}</button>
       <HistoryMenu title={item.title} open={menu === item.session_id} disabled={working} onOpenChange={open => setMenu(open ? item.session_id : undefined)} onAction={kind => beginAction(kind, item)} />
     </div>)}</nav>
-    <button className="settings-button" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); if (mobile) setSidebar(false); }}><Settings2 />设置</button>
+    {mobile && <button className="settings-button" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); setSidebar(false); }}><Settings2 />设置</button>}
   </>;
 
-  return <div className={`app ${sidebar && !mobile ? '' : 'sidebar-closed'}`}>
-    {!mobile && sidebar && <aside className="sidebar">{sidebarContent}</aside>}
-    {mobile && sidebar && <Modal title="历史会话" drawer close={() => setSidebar(false)}>{sidebarContent}</Modal>}
-    <main className="main">
+  return <div className={`app ${sidebar && !mobile && page === 'home' ? '' : 'sidebar-closed'}`}>
+    <nav className="app-rail" aria-label="主导航" aria-hidden={mobile && sidebar && page === 'home' ? true : undefined} inert={mobile && sidebar && page === 'home'}><img src="/danta-logo.webp" alt="Ask Danta" /><button aria-label="Home" title="Home" aria-current={page === 'home' ? 'page' : undefined} onClick={() => setPage('home')}><House /><span>Home</span></button><button aria-label="日程" title="日程" aria-current={page === 'schedule' ? 'page' : undefined} onClick={() => setPage('schedule')}><CalendarDays /><span>日程</span></button><button className="rail-settings" aria-label="设置" title="设置" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); if (mobile) setSidebar(false); }}><Settings2 /><span>设置</span></button></nav>
+    {!mobile && sidebar && page === 'home' && <aside className="sidebar">{sidebarContent}</aside>}
+    {mobile && sidebar && page === 'home' && <Modal title="历史会话" drawer close={() => setSidebar(false)}>{sidebarContent}</Modal>}
+    <main className="main" hidden={page !== 'home'}>
       <header className="topbar"><button title={sidebar ? '收起历史会话' : '展开历史会话'} aria-label={sidebar ? '收起历史会话' : '展开历史会话'} aria-expanded={sidebar} onClick={() => setSidebar(!sidebar)}><PanelLeft /></button><span>Ask Danta</span>{(!sidebar || mobile) && <button aria-label="新对话" title="新对话" onClick={() => navigate()} disabled={working}><SquarePen /></button>}</header>
       <div className={`chat-layout ${hasConversation ? '' : 'empty-layout'}`}>
         <div className="messages-scroll" ref={scroll} onScroll={() => { const node = scroll.current!; nearBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 100; setShowLatest(!nearBottom.current); }}>
@@ -382,6 +386,7 @@ export function App() {
         </div>
       </div>
     </main>
+    {page === 'schedule' && <Schedule />}
     {settingsOpen && <SettingsPanel health={health} busy={activeBusy || runs.current.size > 0 || list.some(item => item.busy)} initialCategory={settingsCategory} close={() => setSettingsOpen(false)} onSaved={refreshHealth} />}
     {consent && <Modal title="启用树洞检索" close={() => setConsent(false)}><p>允许把检索到的相关树洞片段发送给已配置的模型，用于回答你的问题。回答及必要引用片段会保存在本机聊天记录中。</p><div className="modal-actions"><button onClick={() => setConsent(false)}>取消</button><button className="primary" onClick={() => { localStorage.setItem('danta-campus-consent', '1'); setConsent(false); void changeMode(consentMode, true); }}>允许使用</button></div></Modal>}
     {action && <Modal title={action.kind === 'rename' ? '重命名对话' : '删除对话'} close={() => setAction(null)} locked={working}>
