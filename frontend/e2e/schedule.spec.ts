@@ -1,10 +1,15 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { mergeCourseSlots, positionEvents } from '../src/schedule-data';
 import type { ScheduleEvent } from '../src/schedule-data';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-29T12:00:00+08:00'));
 });
+
+async function openAcademicSettings(page: Page) {
+  await page.getByLabel('更多日程操作').click();
+  await page.getByRole('button', { name: '教务设置', exact: true }).click();
+}
 
 const importedSlot = (id: string, start: string, end: string, overrides: Partial<ScheduleEvent> = {}): ScheduleEvent => ({ id, source: 'academic', kind: 'course', title: '合成机器学习', start: `2026-11-23T${start}:00`, end: `2026-11-23T${end}:00`, location: '合成教室', teacher: '合成教师', notes: '', repeat_until: null, ...overrides });
 
@@ -95,7 +100,7 @@ test('schedule navigation, manual recurrence, persistence and narrow layout', as
   await page.getByRole('button', { name: '删除', exact: true }).click();
   await page.getByRole('button', { name: '确认删除' }).click();
   await expect(page.locator('.schedule-list-event')).toHaveCount(0);
-  await page.getByRole('button', { name: '教务同步', exact: true }).click();
+  await openAcademicSettings(page);
   await expect(page.getByRole('button', { name: '连接并同步' })).toBeEnabled();
 });
 
@@ -139,7 +144,7 @@ for (const platform of ['Web', 'desktop']) test(`${platform} academic connection
   await page.goto('/');
   if (platform === 'Web') expect(await page.evaluate(() => window.academic)).toBeUndefined();
   await page.getByRole('button', { name: '日程', exact: true }).click();
-  await page.getByRole('button', { name: '教务同步', exact: true }).click();
+  await openAcademicSettings(page);
   await page.getByRole('combobox', { name: /^教务系统/ }).selectOption('postgraduate');
   await page.getByLabel('学期第一周的周一').fill('2026-09-07');
   await page.getByRole('button', { name: '连接并同步' }).click();
@@ -156,7 +161,7 @@ for (const platform of ['Web', 'desktop']) test(`${platform} academic connection
   await page.getByRole('button', { name: '日程', exact: true }).click();
   await page.getByRole('button', { name: '更新课表' }).click();
   await expect(page.getByRole('button', { name: '更新课表' })).toBeEnabled();
-  await page.getByRole('button', { name: '教务同步', exact: true }).click();
+  await openAcademicSettings(page);
   await expect(page.getByLabel('学期第一周的周一')).toHaveValue('2026-09-07');
   await page.getByRole('button', { name: '退出教务登录' }).click();
   await expect(page.getByRole('dialog').getByRole('status')).toContainText('本地日程仍保留');
@@ -164,7 +169,7 @@ for (const platform of ['Web', 'desktop']) test(`${platform} academic connection
   expect(calls).toEqual(['login', 'sync', 'sync', 'saved', 'saved', 'logout']);
 });
 
-test('teaching weeks, quick add and exams across weeks', async ({ page }) => {
+test('compact header, teaching weeks and unified calendar', async ({ page }) => {
   const data = { events: [importedSlot('course', '09:55', '12:30'),
     importedSlot('future-exam', '09:00', '11:00', { title: '下月考试', kind: 'exam', start: '2026-12-15T09:00:00', end: '2026-12-15T11:00:00' }),
     importedSlot('past-exam', '09:00', '11:00', { title: '已结束考试', kind: 'exam' })],
@@ -172,32 +177,39 @@ test('teaching weeks, quick add and exams across weeks', async ({ page }) => {
   await page.route('**/api/schedule', route => route.fulfill({ json: data }));
   await page.goto('/');
   await page.getByRole('button', { name: '日程', exact: true }).click();
-  await expect(page.getByLabel('教学周')).toHaveValue('12');
-  await page.getByLabel('教学周').selectOption('1');
-  await expect(page.locator('.week-header strong').first()).toHaveText('9/7');
-  await page.getByLabel('教学周').selectOption('12');
-  await expect(page.getByLabel('教学周')).toHaveValue('12');
+  await expect(page.getByLabel('当前教学周')).toHaveText('第 12 周');
+  await expect(page.getByRole('combobox', { name: '教学周' })).toHaveCount(0);
+  await page.getByRole('button', { name: '上一周', exact: true }).click();
+  await expect(page.locator('.week-header strong').first()).toHaveText('11/16');
+  await page.getByRole('button', { name: '下一周', exact: true }).click();
+  await expect(page.getByLabel('当前教学周')).toHaveText('第 12 周');
   const day = page.locator('.week-day').first();
   await day.focus();
   await expect(day).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('开始时间')).toHaveValue('2026-11-23T08:00');
   await page.getByRole('button', { name: '取消', exact: true }).click();
-  await page.getByRole('button', { name: '考试', exact: true }).click();
-  await expect(page.locator('.schedule-list-event')).toHaveCount(1);
-  await expect(page.locator('.schedule-list-event')).toContainText('下月考试');
-  await page.getByLabel('显示已结束考试').check();
-  await expect(page.locator('.schedule-list-event')).toHaveCount(2);
-  await page.screenshot({ path: '../.private/verification/schedule-exam-flow.png' });
-  await page.getByRole('button', { name: '课表', exact: true }).click();
+  await expect(page.getByRole('group', { name: '日程类型筛选' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '周视图' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '列表视图' })).toHaveCount(0);
+  await expect(page.locator('.calendar-event')).toHaveCount(2);
+  await expect(page.locator('.calendar-event.course')).toContainText('合成机器学习');
+  await expect(page.locator('.calendar-event.exam')).toContainText('已结束考试');
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '下一周', exact: true }).click();
+  await expect(page.locator('.calendar-event')).toHaveCount(1);
+  await expect(page.locator('.calendar-event')).toContainText('下月考试');
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '上一周', exact: true }).click();
+  expect(await page.locator('.schedule-heading').evaluate(node => node.getBoundingClientRect().height)).toBeLessThanOrEqual(80);
   await page.screenshot({ path: '../.private/verification/schedule-week-flow.png' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.schedule-list-event')).toHaveCount(1);
+  await expect(page.locator('.schedule-list-event')).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: '../.private/verification/schedule-week-mobile-flow.png' });
 });
 
-test('courses and exams share a readable week with filters and desktop sync feedback', async ({ page, request }) => {
+test('courses and exams share one week with desktop sync feedback', async ({ page, request }) => {
+  const existing = await (await request.get('/api/schedule')).json();
+  for (const event of existing.events) if (event.source === 'manual') await request.delete('/api/schedule/events/' + event.id);
   for (const [day, title, kind, hour] of [
     ['30', '合成课程：机器学习', 'course', '08'], ['30', '合成课程：学术写作', 'course', '13'],
     ['01', '合成课程：概率论', 'course', '09'], ['02', '合成考试：数据结构', 'exam', '10'],
@@ -217,19 +229,15 @@ test('courses and exams share a readable week with filters and desktop sync feed
   await page.getByRole('button', { name: '下一周', exact: true }).click();
   await expect(page.locator('.calendar-event')).toHaveCount(6);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole('heading', { name: '日程', exact: true }).click();
   await page.screenshot({ path: '../.private/verification/schedule-desktop.png' });
-  await page.getByRole('button', { name: '考试', exact: true }).click();
-  await expect(page.locator('.calendar-event')).toHaveCount(2);
-  await page.getByRole('button', { name: '教务同步', exact: true }).click();
+  await expect(page.locator('.calendar-event')).toHaveCount(6);
+  await openAcademicSettings(page);
   await page.getByRole('button', { name: '连接并同步' }).click();
   await page.getByRole('button', { name: '完成登录，继续同步' }).click();
   await expect(page.getByRole('alert')).toContainText('原有日程已保留');
   await page.getByRole('button', { name: '关闭教务同步' }).click();
-  await expect(page.locator('.calendar-event')).toHaveCount(2);
-  await page.getByRole('button', { name: '全部', exact: true }).click();
+  await expect(page.locator('.calendar-event')).toHaveCount(6);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('heading', { name: '日程', exact: true }).click();
   await page.screenshot({ path: '../.private/verification/schedule-mobile.png' });
   const data = await (await request.get('/api/schedule')).json();
   for (const event of data.events) await request.delete('/api/schedule/events/' + event.id);

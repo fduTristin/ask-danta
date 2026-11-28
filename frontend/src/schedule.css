@@ -12,20 +12,20 @@
 .window-drag-region { position: fixed; top: 0; left: 0; right: 0; height: 32px; background: #fff; -webkit-app-region: drag; }
 .app-rail .rail-settings { margin-top: auto; }
 .schedule-page { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; }
-.schedule-heading { padding: 28px 32px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.schedule-heading h1 { font-size: 24px; font-weight: 600; line-height: 1.4; margin: 0 0 4px; letter-spacing: -.5px; }
-.schedule-actions { display: flex; gap: 8px; }
-.schedule-actions button { font-size: 14px; }
-.schedule-primary { background: #25282e; color: #fff; border-radius: 10px; }
-.schedule-primary:hover:not(:disabled) { background: #41454c; color: #fff; }
-.schedule-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 32px 16px; }
-.schedule-date-nav, .schedule-options, .schedule-view-switch { display: flex; align-items: center; gap: 4px; }
+.schedule-heading { min-height: 72px; padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
+.schedule-heading h1 { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 0; letter-spacing: -.5px; }
+.schedule-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.schedule-actions > button, .schedule-more summary { width: 36px; height: 36px; padding: 8px; border-radius: 8px; }
+.schedule-actions svg, .schedule-date-nav svg { width: 18px; height: 18px; }
+.schedule-more { position: relative; }
+.schedule-more summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: center; }
+.schedule-more summary::-webkit-details-marker { display: none; }
+.schedule-more summary:hover, .schedule-more[open] summary { background: #f0f0f0; }
+.schedule-more > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 140px; padding: 5px; background: #fff; border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 4px 16px #00000012; }
+.schedule-more > div button { width: 100%; justify-content: flex-start; font-size: 14px; }
+.schedule-date-nav { display: flex; align-items: center; gap: 4px; }
 .schedule-date-nav > button { padding: 8px; }
-.schedule-options { gap: 14px; }
-.schedule-options select, .schedule-fields select { color: inherit; background: #fff; border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 14px; }
-.schedule-view-switch { background: #f4f4f4; padding: 3px; border-radius: 9px; }
-.schedule-view-switch button { min-height: 32px; padding: 5px 10px; font-size: 13px; }
-.schedule-view-switch button[aria-pressed="true"] { background: #fff; color: #25282e; box-shadow: 0 1px 3px #00000014; }
+.schedule-fields select { color: inherit; background: #fff; border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 14px; }
 .schedule-calendar { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--border); scrollbar-width: thin; }
 .week-calendar { min-width: 700px; }
 .week-header { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 64px repeat(7, minmax(0, 1fr)); background: #fff; border-bottom: 1px solid var(--border); height: 78px; }
@@ -48,8 +48,6 @@
 .calendar-event:hover:not(:disabled) { filter: brightness(.96); background: #e0ecf8; }
 .calendar-event.exam:hover:not(:disabled) { background: #f6e8ce; color: #805d25; }
 .schedule-list { display: none; max-width: 960px; margin: auto; padding: 12px 32px 40px; }
-.schedule-calendar.is-list .week-calendar { display: none; }
-.schedule-calendar.is-list .schedule-list { display: block; }
 .schedule-list h2 { font-size: 15px; font-weight: 600; margin: 24px 0 12px; }
 .schedule-list h2 span { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 8px; }
 .schedule-list-event { display: flex; width: 100%; gap: 18px; padding: 15px 8px; border-radius: 0; border-bottom: 1px solid var(--border); text-align: left; }
@@ -82,20 +80,13 @@
 .event-details svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--muted); }
 .event-details .event-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .schedule-clear { padding: 14px; background: #fff4f1; border-radius: 10px; font-size: 14px; margin-top: 12px; }
-@media (max-width: 1000px) {
-  .schedule-toolbar { align-items: flex-start; flex-wrap: wrap; }
-}
 @media (max-width: 760px) {
   .app, .app.sidebar-closed { grid-template-columns: 58px minmax(0, 1fr); }
   .app-rail { padding: 16px 4px 10px; }
   .app-rail button { width: 44px; }
-  .schedule-heading { padding: 20px 16px 14px; align-items: flex-start; flex-wrap: wrap; }
-  .schedule-heading h1 { font-size: 22px; }
-  .schedule-actions { gap: 4px; flex-wrap: wrap; }
-  .schedule-actions button { font-size: 13px; padding: 8px; }
-  .schedule-toolbar { padding: 0 12px 12px; gap: 10px; }
-  .schedule-date-nav { flex-wrap: wrap; }
-  .schedule-view-switch { display: none; }
+  .schedule-heading { min-height: 60px; padding: 12px; gap: 8px; }
+  .schedule-heading h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .schedule-actions { gap: 0; }
   .week-calendar { display: none; }
   .schedule-list { display: block; padding: 0 16px 24px; }
   .schedule-list-event { flex-wrap: wrap; gap: 8px; }
@@ -108,12 +99,7 @@
 .schedule-sync-time { color: var(--muted); font-size: 13px; }
 .schedule-privacy summary { cursor: pointer; width: fit-content; }
 .schedule-privacy p { margin: 8px 0 0; }
-.teaching-week { border: 0; border-radius: 7px; background: #f4f4f4; color: inherit; font: inherit; padding: 7px 10px; }
-.schedule-filter { display: flex; gap: 3px; border-bottom: 1px solid var(--border); }
-.schedule-filter button { border-radius: 0; padding: 7px 12px; font-size: 14px; border-bottom: 2px solid transparent; }
-.schedule-filter button[aria-pressed="true"] { color: #202020; border-bottom-color: #202020; }
-.past-exams { display: flex; align-items: center; gap: 7px; font-size: 14px; }
-.past-exams input { margin: 0; width: 15px; height: 15px; }
+.schedule-week-label { padding: 0 6px; font-size: 14px; white-space: nowrap; color: #353b43; }
 .week-day:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .is-spinning { animation: schedule-spin 1s linear infinite; }
 @keyframes schedule-spin { to { transform: rotate(360deg); } }

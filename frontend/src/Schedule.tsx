@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Plus, RefreshCw, BookOpen, GraduationCap, List, CalendarRange, Settings2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Plus, RefreshCw, BookOpen, GraduationCap, Ellipsis } from 'lucide-react';
 import { Modal } from './Modal';
 import { api, ApiError, errorText } from './api';
 import { syncAcademic, loginAcademic, logoutAcademic } from './academic';
@@ -16,8 +16,6 @@ export function Schedule() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [anchor, setAnchor] = useState(today);
-  const [view, setView] = useState<'week' | 'list'>('week');
-  const [filter, setFilter] = useState<'all' | 'course' | 'exam'>('all');
   const [editor, setEditor] = useState<ScheduleEvent | 'new' | null>(null);
   const [selected, setSelected] = useState<ScheduleEvent | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -25,18 +23,13 @@ export function Schedule() {
   const [syncNeedsLogin, setSyncNeedsLogin] = useState(false);
   const [working, setWorking] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [pastExams, setPastExams] = useState(false);
   const [draftStart, setDraftStart] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
   const start = monday(anchor);
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
-  const examDates = data.events.filter(event => event.kind === 'exam').flatMap(event => [event.start.slice(0, 10), event.repeat_until || event.end.slice(0, 10)]).sort();
-  const now = today() + 'T' + new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date());
-  const events = mergeCourseSlots(occurrences(data.events, filter === 'exam' ? (pastExams ? examDates[0] || today() : today()) : start, filter === 'exam' ? examDates.at(-1) || today() : days[6])).filter(event => (filter === 'all' || event.kind === filter) && (filter !== 'exam' || pastExams || event.end > now));
-  const listDays = filter === 'exam' ? [...new Set(events.map(event => event.start.slice(0, 10)))] : days;
+  const events = mergeCourseSlots(occurrences(data.events, start, days[6]));
   const firstWeek = data.sync?.semester_start;
   const weekNumber = firstWeek ? Math.floor((Date.parse(start) - Date.parse(firstWeek)) / 604800000) + 1 : null;
-  const weekCount = Math.min(53, Math.max(20, ...data.events.map(event => firstWeek ? Math.ceil((Date.parse(event.end.slice(0, 10)) - Date.parse(firstWeek)) / 604800000) : 20)));
   const displayStart = Math.min(7, ...events.map(event => Math.floor(minutes(event.start) / 60)));
   const displayEnd = Math.max(23, ...events.map(event => event.end.slice(0, 10) > event.start.slice(0, 10) ? 24 : Math.ceil(minutes(event.end) / 60)));
   const hours = Array.from({ length: displayEnd - displayStart }, (_, i) => i + displayStart);
@@ -54,10 +47,10 @@ export function Schedule() {
   }, [notice]);
   useEffect(() => {
     const narrow = window.matchMedia('(max-width: 760px)');
-    const reset = () => { if (scroller.current) scroller.current.scrollTop = view === 'week' && !narrow.matches ? 36 : 0; };
+    const reset = () => { if (scroller.current) scroller.current.scrollTop = !narrow.matches ? 36 : 0; };
     reset(); narrow.addEventListener('change', reset);
     return () => narrow.removeEventListener('change', reset);
-  }, [start, view, loading]);
+  }, [start, loading]);
   function openEvent(event: ScheduleEvent) { setSelected(event); setDeleting(false); setError(''); }
   async function refreshAcademic() {
     if (!data.sync) { setSyncOpen(true); return; }
@@ -83,15 +76,19 @@ export function Schedule() {
     finally { setWorking(false); }
   }
   return <main className="schedule-page" aria-label="日程表">
-    <header className="schedule-heading"><h1>日程</h1><div className="schedule-actions"><button disabled={syncing || loading} onClick={() => void refreshAcademic()}><RefreshCw className={syncing ? 'is-spinning' : ''} />{syncing ? '更新中…' : data.sync ? '更新课表' : '连接教务'}</button><button aria-label="教务同步" title="教务设置" disabled={syncing} onClick={() => setSyncOpen(true)}><Settings2 /></button><button className="schedule-primary" disabled={loading} onClick={() => addAt(anchor)}><Plus />添加日程</button></div></header>
-    <div className="schedule-toolbar">
-      {filter !== 'exam' ? <div className="schedule-date-nav"><button aria-label="上一周" onClick={() => setAnchor(addDays(anchor, -7))}><ChevronLeft /></button><button aria-label="下一周" onClick={() => setAnchor(addDays(anchor, 7))}><ChevronRight /></button>{firstWeek && <select className="teaching-week" aria-label="教学周" value={weekNumber && weekNumber >= 1 && weekNumber <= weekCount ? weekNumber : ''} onChange={event => setAnchor(addDays(firstWeek, (Number(event.target.value) - 1) * 7))}><option value="" disabled>学期外</option>{Array.from({ length: weekCount }, (_, index) => <option key={index} value={index + 1}>第 {index + 1} 周</option>)}</select>}</div> : <label className="past-exams"><input type="checkbox" checked={pastExams} onChange={event => setPastExams(event.target.checked)} />显示已结束考试</label>}
-      <div className="schedule-options"><div className="schedule-filter" role="group" aria-label="日程类型筛选">{(['all', 'course', 'exam'] as const).map(value => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'all' ? '全部' : value === 'course' ? '课表' : '考试'}</button>)}</div>{filter !== 'exam' && <div className="schedule-view-switch" aria-label="显示方式"><button aria-label="周视图" aria-pressed={view === 'week'} onClick={() => setView('week')}><CalendarRange /><span>周</span></button><button aria-label="列表视图" aria-pressed={view === 'list'} onClick={() => setView('list')}><List /><span>列表</span></button></div>}</div>
-    </div>
+    <header className="schedule-heading">
+      <h1>日程</h1>
+      <div className="schedule-date-nav"><button aria-label="上一周" title="上一周" onClick={() => setAnchor(addDays(anchor, -7))}><ChevronLeft /></button>{weekNumber !== null && <span className="schedule-week-label" aria-label="当前教学周">{weekNumber > 0 ? `第 ${weekNumber} 周` : '学期前'}</span>}<button aria-label="下一周" title="下一周" onClick={() => setAnchor(addDays(anchor, 7))}><ChevronRight /></button></div>
+      <div className="schedule-actions">
+        <button aria-label={data.sync ? '更新课表' : '连接教务'} title={syncing ? '更新中…' : data.sync ? '更新课表' : '连接教务'} disabled={syncing || loading} onClick={() => void refreshAcademic()}><RefreshCw className={syncing ? 'is-spinning' : ''} /></button>
+        <button aria-label="添加日程" title="添加日程" disabled={loading} onClick={() => addAt(anchor)}><Plus /></button>
+        <details className="schedule-more" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false; }} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}><summary aria-label="更多日程操作" title="更多"><Ellipsis /></summary><div><button disabled={syncing} onClick={event => { event.currentTarget.closest('details')!.open = false; setSyncOpen(true); }}>教务设置</button></div></details>
+      </div>
+    </header>
     {error && !selected && <div className="schedule-feedback inline-error" role="alert">{error}<button disabled={syncing} onClick={() => data.sync ? void refreshAcademic() : void load()}>重试</button></div>}
     {notice && <p className="schedule-feedback" role="status">{notice}</p>}
     {loading ? <div className="schedule-empty" role="status"><RefreshCw /><h2>正在读取日程</h2></div> : <>
-      <div className={`schedule-calendar ${view === 'list' || filter === 'exam' ? 'is-list' : ''}`} ref={scroller}>
+      <div className="schedule-calendar" ref={scroller}>
         <div className="week-calendar">
           <div className="week-header"><span aria-hidden="true" />{days.map((day, index) => <div key={day} className={day === today() ? 'is-today' : ''}><span>{weekdays[index]}</span><strong>{Number(day.slice(5, 7))}/{Number(day.slice(-2))}</strong></div>)}</div>
           <div className="week-body" style={{ height: hours.length * 56 }}><div className="hour-labels">{hours.map(hour => <div key={hour}><span>{String(hour).padStart(2, '0')}:00</span></div>)}</div>
@@ -105,10 +102,10 @@ export function Schedule() {
           </div>
         </div>
         <div className="schedule-list">
-          {!events.length && <div className="schedule-empty"><CalendarDays /><h2>{filter === 'exam' ? '暂无即将到来的考试' : `这一周暂无${filter === 'course' ? '课程' : '日程'}`}</h2>{!data.sync && <button onClick={() => setSyncOpen(true)}>连接教务</button>}</div>}
-          {listDays.map(day => {
+          {!events.length && <div className="schedule-empty"><CalendarDays /><h2>这一周暂无日程</h2>{!data.sync && <button onClick={() => setSyncOpen(true)}>连接教务</button>}</div>}
+          {days.map(day => {
             const items = events.filter(event => event.start.startsWith(day));
-            return items.length > 0 && <section key={day}><h2>{day.slice(5).replace('-', '月')}日 <span>{weekdays[(new Date(day + 'T12:00:00').getDay() + 6) % 7]}{day === today() ? ' · 今天' : ''}</span></h2>{items.map(event => <button className={`schedule-list-event ${event.kind}`} key={`${event.id}-${event.start}`} onClick={() => openEvent(event)}><span className="event-time">{timeLabel(event)}</span>{event.kind === 'course' ? <BookOpen /> : <GraduationCap />}<span className="event-description"><strong>{event.title}</strong><small>{event.location || '地点待定'}{event.teacher && ` · ${event.teacher}`}</small></span><span className="event-kind">{event.kind === 'course' ? '课程' : '考试'}</span></button>)}</section>;
+            return items.length > 0 && <section key={day}><h2>{Number(day.slice(5, 7))}/{Number(day.slice(-2))} <span>{weekdays[(new Date(day + 'T12:00:00').getDay() + 6) % 7]}{day === today() ? ' · 今天' : ''}</span></h2>{items.map(event => <button className={`schedule-list-event ${event.kind}`} key={`${event.id}-${event.start}`} onClick={() => openEvent(event)}><span className="event-time">{timeLabel(event)}</span>{event.kind === 'course' ? <BookOpen /> : <GraduationCap />}<span className="event-description"><strong>{event.title}</strong><small>{event.location || '地点待定'}{event.teacher && ` · ${event.teacher}`}</small></span><span className="event-kind">{event.kind === 'course' ? '课程' : '考试'}</span></button>)}</section>;
           })}
         </div>
       </div>
