@@ -118,6 +118,7 @@ label { display: block; }
 .campus-floor .source-markdown { margin: 8px 0 0; font-size: 14px; }
 .campus-floor small { margin-top: 8px; }
 .campus-thread footer { border-top: 1px solid var(--border); padding: 8px 15px; }
+.campus-sticker { display: inline-block; vertical-align: middle; object-fit: contain; }
 .source-image { display: block; margin: 10px 0; }
 .source-image img { display: block; max-width: 100%; width: auto; height: auto; max-height: 420px; object-fit: contain; border-radius: 8px; }
 .source-image-note { display: inline-block; color: var(--muted); font-size: 12px; }

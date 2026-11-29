@@ -250,7 +250,7 @@ test('campus Markdown images load on expansion and handle broken or unsupported 
       for (const message of data.messages) {
         if (message.role !== 'assistant') continue;
         message.content = '参考树洞配图[C1]。';
-        message.sources = [{ id: 'C1', source: 'campus', title: '合成图片资料', snippet: `**配图说明**\n\n![](${imageUrl})\n\n![失效配图](${brokenUrl})\n\n![外站](https://example.org/blocked.png)\n\n![伪装域名](https://image.fduhole.com.example.org/blocked.png)\n\n![内网](http://127.0.0.1/private.png)\n\n\`![](${imageUrl})\`\n\n<img src="https://example.org/raw.png">`, hole_id: 12, floor_id: 34, is_mock: false, published_at: null, truncated: false }];
+        message.sources = [{ id: 'C1', source: 'campus', title: '合成图片资料', snippet: `![](dx_like) ![](dx_onlooker) ![](danxi_like) ![](dx_missing)\n\n**配图说明**\n\n![](${imageUrl})\n\n![失效配图](${brokenUrl})\n\n![外站](https://example.org/blocked.png)\n\n![伪装域名](https://image.fduhole.com.example.org/blocked.png)\n\n![内网](http://127.0.0.1/private.png)\n\n\`![](${imageUrl})\`\n\n<img src="https://example.org/raw.png">`, hole_id: 12, floor_id: 34, is_mock: false, published_at: null, truncated: false }];
       }
     }
     await route.fulfill({ response, json: data });
@@ -258,6 +258,11 @@ test('campus Markdown images load on expansion and handle broken or unsupported 
   await ask(page, '检查配图');
   expect(requested.filter(url => url.startsWith('https://image.fduhole.com/'))).toHaveLength(0);
   await page.getByRole('button', { name: '查看引用 C1', exact: true }).click();
+  const stickers = page.locator('.campus-sticker');
+  await expect(stickers).toHaveCount(3);
+  await expect.poll(() => stickers.evaluateAll(images => images.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  expect(await stickers.nth(2).getAttribute('src')).toBe(await stickers.first().getAttribute('src'));
+  await expect(page.getByText('[表情：dx_missing]', { exact: false })).toBeVisible();
   const picture = page.getByRole('img', { name: '树洞帖子配图', exact: true });
   await picture.scrollIntoViewIfNeeded();
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);

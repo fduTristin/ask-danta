@@ -1,0 +1,6 @@
+DanXi 树洞表情
+
+素材来自 DanXi 使用的公开表情清单，保留原始 WebP 文件。上游致谢中列出的表情包等美术设计贡献者为 MSapphire、Lin2510、zzz111。
+清单：https://danxi-static.fduhole.com/tmp_wait_for_json_editor.toml
+原图：https://static.fduhole.com/stickers/
+上游项目：https://github.com/DanXi-Dev/DanXi
