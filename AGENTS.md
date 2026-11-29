@@ -27,8 +27,20 @@ Use Python 3.11+, uv, and Node.js 22.12+ with npm. Run from the repository root:
 
 ## UI Design and Local Release
 
+### Application Shell Style
+
+- Use the Codex desktop app as the reference for the application shell. Apply these rules to Home, Schedule, and every future top-level page; preserve this project's branding and Chinese UI copy.
+- Shared tokens in `frontend/src/style.css`: shell background `#f3f7fc`, page background `#ffffff`, page radius `12px`, divider `1px solid #e8e8e8`. Keep platform layout rules centralized in `frontend/src/shell.css`.
+- Desktop: the narrow navigation rail, wide sidebar, and draggable title bar (including native window-control background) share the pale blue shell background. Separate the two sidebars with the gray divider. The pure white content page has rounded top-left and bottom-left corners, revealing the blue shell beneath. When the wide sidebar is absent or collapsed, the same rounded page starts directly beside the rail. Do not add a rail-to-page divider.
+- Web, including narrow/mobile browser layouts: keep the rail pale blue; make the wide sidebar white with rounded outer left corners. Omit the rail-to-sidebar divider, and place the gray divider between the wide sidebar and the white content page. These adjacent white panels form one surface: round the outer edge, not their shared seam. Without the wide sidebar, round the content page's left corners. Mobile history drawers use white backgrounds and retain their drawer geometry.
+- Navigation rail: 64px wide on regular layouts, 52px at widths up to 760px; icons are 22px. Buttons are 40px on regular layouts and retain 44px touch targets on narrow layouts. Use theme blue `#00529b` for hovered/active icons, with hover `#e8f0fa`, selected `#dfebf8`, and pressed/selected-hover `#d3e3f5` backgrounds.
+- Every top-level content page must be a direct `<main>` child of `.app` to inherit the shared surface treatment. Keep content scrolling inside the rounded surface; do not add per-page shell colors, heavy shadows, or divergent corner radii. Detect desktop through `.desktop-window`, not viewport width.
+- Verify Home with the sidebar expanded and collapsed, Schedule, and narrow Web layouts after shell changes. Update this specification when the user changes the visual standard.
+
+### Implementation and Release
+
 - Maintain feature parity between the Web app and the desktop app. Every new feature, behavior change, and bug fix must work in both entry points and be validated in both. Platform-specific integrations must have an equivalent implementation on the other platform; never disable a feature in Web merely because the desktop implementation uses Electron. This includes academic login and schedule synchronization. Any intentional platform limitation requires an explicit user instruction and must be documented.
-- Use the ChatGPT web and desktop interfaces as the primary references for layout, interaction, and visual hierarchy, while retaining this project's branding and Chinese UI copy.
+- Use the Codex desktop interface and the Application Shell Style rules above as the primary references for the shell. ChatGPT remains a reference for chat interactions and content hierarchy. Retain this project's branding and Chinese UI copy.
 - After each completed change, run `npm run desktop:dist` locally and write build artifacts to `release/`. If a running application locks existing files, use a separate subdirectory under `release/`. Report the actual output path and validation results when delivering the change.
 
 ## Coding Style & Naming Conventions

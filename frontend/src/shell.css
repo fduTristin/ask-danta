@@ -1,0 +1,23 @@
+/* Shared page shell. Every top-level page is a direct <main> child of .app. */
+.app { background: var(--shell-background); }
+.app > main {
+  min-width: 0;
+  min-height: 0;
+  background: var(--page-background);
+  border-radius: var(--page-radius) 0 0 var(--page-radius);
+  overflow: hidden;
+}
+
+/* Desktop: blue navigation and title bar surround each white page. */
+.desktop-window .app:not(.sidebar-closed) > .app-rail {
+  border-right: 1px solid var(--shell-divider);
+}
+
+/* Web: the history sidebar joins the page as a single white surface. */
+:root:not(.desktop-window) .sidebar {
+  background: var(--page-background);
+  border-radius: var(--page-radius) 0 0 var(--page-radius);
+  border-right: 1px solid var(--shell-divider);
+}
+:root:not(.desktop-window) .sidebar + main { border-radius: 0; }
+:root:not(.desktop-window) .drawer { background: var(--page-background); }

@@ -41,7 +41,7 @@ test('imported timetable and icon-only navigation match the reported layout', as
   await expect(nav.getByRole('tooltip', { name: 'Home' })).toBeVisible();
   await page.screenshot({ path: '../.private/verification/home-icon-navigation.png' });
   await nav.getByRole('button', { name: '日程', exact: true }).click();
-  await expect(nav.getByRole('button', { name: '日程', exact: true }).locator('svg')).toHaveCSS('color', 'rgb(17, 17, 17)');
+  await expect(nav.getByRole('button', { name: '日程', exact: true }).locator('svg')).toHaveCSS('color', 'rgb(0, 82, 155)');
   await expect(page.getByRole('button', { name: '本周', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('跳转日期')).toHaveCount(0);
   await expect(page.locator('.week-header')).not.toContainText('时间');

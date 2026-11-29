@@ -6,7 +6,14 @@
   font-size: 15px;
   line-height: 1.75;
   --blue: #00529b;
-  --sidebar: #f3f7fc;
+  --shell-background: #f3f7fc;
+  --page-background: #fff;
+  --page-radius: 12px;
+  --rail-hover: #e8f0fa;
+  --rail-active: #dfebf8;
+  --rail-pressed: #d3e3f5;
+  --shell-divider: #e8e8e8;
+  --sidebar: var(--shell-background);
   --selected: #dbeafb;
   --soft: #f5f7fa;
   --border: #e4e9f0;
