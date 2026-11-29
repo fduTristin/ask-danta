@@ -362,18 +362,21 @@ def test_agent_previews_summary_then_cites_original_floor(tmp_path):
             return completion(None, [call(name="read_campus_thread", arguments='{"hole_id":12,"prefer_summary":true}')])
         data = json.loads(json.loads(request.content)["messages"][-1]["content"])
         if model_calls == 2:
+            assert data["summary_source_id"] == "C1"
             assert data["ai_summary"]["branches"][0]["representative_floors"] == [456] and not data["results"]
             return completion(None, [call(name="search_campus_posts", arguments='{"mode":"floor","query":"456"}')])
         assert data["results"][0]["snippet"] == "synthetic original"
-        return completion("原文记录了这一经历 [C1]。")
+        return completion("原文记录了这一经历 [C2]。")
     with TestClient(create_app(config(tmp_path), httpx.MockTransport(handler))) as client:
         session = client.post("/api/sessions").json()["session_id"]
         result = post(client, session, "all", "浏览长帖并核对原文")[-1]
         assert result["campus_pages"] == 2
-        assert [s["floor_id"] for s in result["session_sources"]] == [456]
+        summary, original = result["message"]["sources"]
+        assert summary["ai_summary"]["summary"] == "synthetic overview" and original["floor_id"] == 456
 
 
-def test_summary_only_turn_is_excluded_from_web_history(tmp_path):
+@pytest.mark.parametrize("use_summary", [True, False])
+def test_summary_only_turn_is_excluded_from_web_history(tmp_path, use_summary):
     def handler(request):
         if request.url.path == "/api/holes/12":
             return httpx.Response(200, json={"id": 12, "time_created": "2021-01-01T00:00:00Z", "ai_summary_available": True})
@@ -381,10 +384,14 @@ def test_summary_only_turn_is_excluded_from_web_history(tmp_path):
             return httpx.Response(200, json={"code": 1000, "data": {"hole_id": 12, "summary": "private overview"}})
         messages = json.loads(request.content)["messages"]
         if messages[-1]["role"] == "tool":
-            return completion("private overview")
+            return completion("这篇帖子的讨论脉络见 DanXi AI 摘要 [C1]。" if use_summary else "没有找到与问题相关的资料。")
         return completion(None, [call(name="read_campus_thread", arguments='{"hole_id":12,"prefer_summary":true}')])
     with TestClient(create_app(config(tmp_path), httpx.MockTransport(handler))) as client:
         session = client.post("/api/sessions").json()["session_id"]
         result = post(client, session, "all", "速览此帖")[-1]
-        assert result["campus_pages"] == 1 and not result["session_sources"]
+        assert result["campus_pages"] == 1
+        if use_summary:
+            assert result["message"]["sources"][0]["ai_summary"]["summary"] == "private overview"
+        else:
+            assert result["message"]["sources"] == []
         assert "private overview" not in json.dumps(client.app.state.sessions[session].web_history)

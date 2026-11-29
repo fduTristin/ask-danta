@@ -46,6 +46,8 @@ def model_view(value):
     if not isinstance(value, dict):
         return value
     result = {key: model_view(item) for key, item in value.items() if key != 'floor_id'}
+    if value.get('ai_summary') and value.get('source') == 'campus':
+        return result
     if value.get('source') == 'campus':
         result['title'] = f"树洞 #{value.get('hole_id', '')} · 来源 {value.get('id', '')}"
         result['speaker_and_position'] = '未提供楼层顺序或是否楼主；只用来源编号引用'
@@ -166,7 +168,7 @@ def review_payload(question: str, history: list[dict], sources: list[dict], turn
     known = {s["id"] for s in sources if not s["is_mock"]}
     evidence = {s["id"]: {key: value for key, value in s.items() if key in (
         "id", "source", "title", "url", "snippet", "published_at", "is_mock", "hole_id", "floor_id",
-        "thread_read", "page_read", "page_truncated", "truncated")}
+        "thread_read", "ai_summary", "page_read", "page_truncated", "truncated")}
         for s in sources}
     errors = []
     actions = []

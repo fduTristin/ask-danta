@@ -125,8 +125,17 @@ function SourceList({ sources, selected }: { sources: Source[]; selected?: strin
       <header className="campus-thread-head"><MessagesSquare size={16} aria-hidden="true" />
         <strong>树洞{first.hole_id != null && ` #${first.hole_id}`}</strong>
       </header>
-      {items.map(source => <CampusFloor key={source.id} source={source} selected={selected === source.id} />)}
-      <footer>个人经验 · 仅展示本次引用的片段</footer>
+      {items.filter(source => source.ai_summary).map(source => <section key={source.id} data-source={source.id} tabIndex={-1}
+        className={`source-card campus-floor campus-summary ${selected === source.id ? 'selected' : ''}`}>
+        <header className="campus-floor-meta"><span className="campus-citation">{source.id}</span><strong>DanXi AI 摘要</strong></header>
+        <p>{source.ai_summary!.summary}</p>
+        {!!source.ai_summary!.branches.length && <details><summary>讨论分支（{source.ai_summary!.branches.length}）</summary>
+          <ul>{source.ai_summary!.branches.map((branch, index) => <li key={index}><strong>{branch.label}</strong> {branch.content}</li>)}</ul>
+        </details>}
+        {!!source.ai_summary!.keywords.length && <small>关键词：{source.ai_summary!.keywords.join('、')}</small>}
+      </section>)}
+      {items.filter(source => !source.ai_summary).map(source => <CampusFloor key={source.id} source={source} selected={selected === source.id} />)}
+      {items.some(source => !source.ai_summary) && <footer>个人经验 · 仅展示本次引用的片段</footer>}
     </section>;
   });
 }

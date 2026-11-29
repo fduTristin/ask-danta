@@ -427,9 +427,21 @@ class Agent:
                                 result = response.model_dump(mode="json")
                                 result.update(query=args.query if isinstance(args, CampusSearchRequest) else None,
                                               remaining_campus_pages=campus_budget.max_pages - campus_budget.pages)
+                                summary = result.get("ai_summary")
+                                if summary:
+                                    source = next((s for s in sources if s.get("ai_summary") == summary), None)
+                                    if source is None:
+                                        source = {"id": f"C{1 + sum(s.get('source') == 'campus' for s in sources)}",
+                                                  "source": "campus", "hole_id": summary["hole_id"],
+                                                  "title": f"树洞 #{summary['hole_id']} · DanXi AI 摘要",
+                                                  "snippet": summary["summary"], "ai_summary": summary,
+                                                  "is_mock": False, "published_at": None}
+                                        sources.append(source)
+                                    current_sources.append(source)
+                                    result["summary_source_id"] = source["id"]
                                 enriched = []
                                 for item in result["results"]:
-                                    source = next((s for s in sources if s.get("source") == "campus" and s["hole_id"] == item["hole_id"] and s["floor_id"] == item["floor_id"]), None)
+                                    source = next((s for s in sources if s.get("source") == "campus" and s["hole_id"] == item["hole_id"] and s.get("floor_id") == item["floor_id"]), None)
                                     fields = {**item, "title": f"树洞 #{item['hole_id']} · 楼层 ID {item['floor_id']}",
                                               "snippet": item["content"], "published_at": item["time_created"], "is_mock": False}
                                     fields.pop("content")  # One copy of each body in model context and session sources.
@@ -513,12 +525,14 @@ class Agent:
                 session.web_history.extend(new_turn)
             session.sources = sources
             cited = citation_ids(answer)
+            cited_holes = {s["hole_id"] for s in sources if s["id"] in cited and s.get("floor_id") and permitted_source(s)}
+            cited.update(s["id"] for s in current_sources if s.get("ai_summary") and s["hole_id"] in cited_holes)
             metrics.update(elapsed_seconds=round(time.monotonic() - started, 3), tool_calls=calls,
                            campus_pages=campus_budget.pages, budget_reasons=budget_reasons)
             for key in ("model_seconds", "tool_seconds", "review_seconds"):
                 metrics[key] = round(metrics[key], 3)
             assistant = {"role": "assistant", "content": answer,
-                         "sources": [s for s in sources if s["id"] in cited and not s["is_mock"]],
+                         "sources": [s for s in sources if s["id"] in cited and not s["is_mock"] and permitted_source(s)],
                          "warnings": warnings, "limited": limited, "reviewed": reviewed,
                          "status": "incomplete" if failed or limited else "complete",
                          "source_mode": mode, "skill": self.skill.name if used_skill else None, "plan": plan,

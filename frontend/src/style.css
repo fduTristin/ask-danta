@@ -117,6 +117,8 @@ label { display: block; }
 .campus-floor time, .campus-date-unknown { margin-left: auto; }
 .campus-floor .source-markdown { margin: 8px 0 0; font-size: 14px; }
 .campus-floor small { margin-top: 8px; }
+.campus-summary summary { cursor: pointer; color: var(--blue); }
+.campus-summary ul { padding-left: 20px; margin: 6px 0; }
 .campus-thread footer { border-top: 1px solid var(--border); padding: 8px 15px; }
 .campus-sticker { display: inline-block; vertical-align: middle; object-fit: contain; }
 .source-image { display: block; margin: 10px 0; }

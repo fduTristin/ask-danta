@@ -155,6 +155,36 @@ test('lowercase campus citations open real source cards and preserve code text',
   await expect(citations).toHaveCount(2);
 });
 
+test('summary citation opens the saved thread overview alongside its original floor', async ({ page }) => {
+  await page.route('**/api/sessions/*', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    for (const message of data.messages || []) {
+      if (message.role !== 'assistant') continue;
+      message.content = '讨论脉络 [C1]，原文 [C2]。';
+      const common = { source: 'campus', hole_id: 12, published_at: null, is_mock: false };
+      message.sources = [
+        { ...common, id: 'C2', floor_id: 456, snippet: '原楼内容' },
+        { ...common, id: 'C1', snippet: '摘要正文', ai_summary: { summary: '摘要正文', branches: [
+          { label: '分支一', content: '讨论内容' },
+        ], keywords: ['选课'] } },
+      ];
+    }
+    await route.fulfill({ response, json: data });
+  });
+  await ask(page, '查看摘要');
+  await page.reload();
+  await page.getByRole('button', { name: '查看引用 C1' }).click();
+  const summary = page.locator('.campus-summary');
+  await expect(summary).toBeFocused();
+  await expect(summary).toContainText('DanXi AI 摘要');
+  await expect(summary).toContainText('关键词：选课');
+  await summary.locator('summary').click();
+  await expect(summary.locator('li')).toContainText('讨论内容');
+  await expect(page.locator('.campus-thread')).toHaveCount(1);
+  await expect(page.locator('[data-source="C2"]')).toContainText('##456');
+});
+
 test('drafts and source preference stay with their conversation', async ({ page }) => {
   await ask(page, '第一段聊天');
   await chooseSource(page, '仅网页');

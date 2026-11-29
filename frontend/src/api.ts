@@ -1,5 +1,5 @@
 export type SourceMode = 'auto' | 'web' | 'all';
-export type Source = { id: string; source?: 'web' | 'campus'; title: string; url?: string; snippet: string; published_at: string | null; is_mock: boolean; truncated: boolean; page_read?: boolean; page_truncated?: boolean; hole_id?: number; floor_id?: number; thread_read?: boolean; redacted?: boolean };
+export type Source = { id: string; source?: 'web' | 'campus'; title: string; url?: string; snippet: string; published_at: string | null; is_mock: boolean; truncated: boolean; page_read?: boolean; page_truncated?: boolean; hole_id?: number; floor_id?: number; ai_summary?: { summary: string; branches: { label: string; content: string }[]; keywords: string[] }; thread_read?: boolean; redacted?: boolean };
 export type ProgressStep = { id: string; label: string; detail?: string; tool?: string; status: 'running' | 'complete' | 'error' | 'notice' | 'interrupted'; started_ms: number; duration_ms?: number };
 export type Progress = { started_at: number; elapsed_ms: number; status: 'running' | 'complete' | 'error' | 'incomplete' | 'interrupted'; steps: ProgressStep[] };
 export type Message = { role: 'user' | 'assistant'; content: string; sources?: Source[]; warnings?: string[]; end_reason?: string; status?: string; progress?: Progress };
