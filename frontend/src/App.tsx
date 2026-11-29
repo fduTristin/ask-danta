@@ -377,7 +377,6 @@ export function App() {
           {showLatest && hasConversation && <button className="back-latest" onClick={() => { nearBottom.current = true; bottom.current?.scrollIntoView({ block: 'end' }); setShowLatest(false); }}><ArrowDown />回到最新</button>}
           {(connectionError || health && health.stage < 6) && <div className="inline-error" role="alert">{connectionError || '请重启后端以启用新版历史会话功能。'}<button onClick={() => void load()} disabled={working || busy}>重新检查</button></div>}
           {health && !health.model.configured && <p className="notice">设置模型后即可开始对话。<button onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); }}>配置模型</button></p>}
-          {health?.search.is_mock && <p className="notice">当前搜索使用合成样例，不能作为实际办事依据。</p>}
           {error && !action && <div className="inline-error" role="alert">{error}{input.trim() && enabled && <button onClick={() => void send()} disabled={activeBusy || working}>重试</button>}<button onClick={() => void load()} disabled={busy || working}>重新检查</button></div>}
           {info && <p className="notice" role="status">{info}</p>}
           <form className={`composer${multiline ? ' composer-multiline' : ''}`} onSubmit={event => { event.preventDefault(); void send(); }}>

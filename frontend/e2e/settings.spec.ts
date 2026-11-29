@@ -20,7 +20,12 @@ test('settings save without restart, preserve secrets and support clearing', asy
     await page.getByRole('button', { name: '保存', exact: true }).click();
     await expect(page.getByText('设置已保存', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: '关闭设置', exact: true }).click();
-    await expect(page.getByText('当前搜索使用合成样例，不能作为实际办事依据。')).toBeVisible();
+    expect((await (await request.get('/api/health')).json()).search.is_mock).toBe(true);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByRole('textbox', { name: '你的问题或追问' })).toBeEnabled();
+      await expect(page.getByText('当前搜索使用合成样例，不能作为实际办事依据。', { exact: true })).toHaveCount(0);
+    }
     await page.reload();
     await page.getByRole('button', { name: '设置', exact: true }).click();
     await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('synthetic-updated-model');
