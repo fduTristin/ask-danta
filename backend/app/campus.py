@@ -2,12 +2,12 @@
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, time, timedelta, timezone
 import re
 from typing import Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
 from .campus_auth import CampusError, Tokens, TokenStore
 from .config import Settings
@@ -26,6 +26,29 @@ class CampusSearchRequest(CampusPageRequest):
     query: str = Field(min_length=1, max_length=500)
 
 
+    mode: Literal["text", "floor", "tags", "tag"] = "text"
+    start_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$", description="正文搜索起始日期，上海时间，含当天")
+    end_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$", description="正文搜索结束日期，上海时间，含当天")
+    before: str | None = Field(default=None, max_length=64, description="标签帖子翻页时传回 next_before")
+
+    @model_validator(mode="after")
+    def validate_search(self):
+        for boundary in (self.start_date, self.end_date):
+            if boundary:
+                date.fromisoformat(boundary)
+        if self.mode != "text" and (self.start_date or self.end_date):
+            raise ValueError("日期范围仅适用于正文检索")
+        if self.start_date and self.end_date and self.start_date > self.end_date:
+            raise ValueError("起始日期晚于结束日期")
+        if self.mode == "floor" and not re.fullmatch(r"[1-9][0-9]{0,18}", self.query):
+            raise ValueError("楼层 ID 应为正整数")
+        if self.mode in ("floor", "tag") and self.offset:
+            raise ValueError("此模式不支持 offset")
+        if self.before and (self.mode != "tag" or datetime.fromisoformat(self.before).tzinfo is None):
+            raise ValueError("标签翻页需要带时区的时间")
+        return self
+
+
 class CampusThreadRequest(CampusPageRequest):
     hole_id: int = Field(gt=0, le=9_223_372_036_854_775_807)
 
@@ -33,7 +56,7 @@ class CampusThreadRequest(CampusPageRequest):
 class Floor(BaseModel):
     # Deliberately exclude identity, voting, moderation and nested mention data.
     model_config = ConfigDict(hide_input_in_errors=True)
-    id: int = Field(gt=0, strict=True)
+    id: int = Field(gt=0, strict=True, validation_alias=AliasChoices("id", "floor_id"))
     hole_id: int = Field(gt=0, strict=True)
     content: str
     time_created: datetime
@@ -41,9 +64,13 @@ class Floor(BaseModel):
     deleted: bool = False
 
 
+class Tag(BaseModel):
+    name: str
+
+
 class Hole(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
-    id: int = Field(gt=0, strict=True)
+    id: int = Field(gt=0, strict=True, validation_alias=AliasChoices("id", "hole_id"))
     time_created: datetime
     time_updated: datetime | None = None
     reply: int | None = Field(default=None, ge=0, strict=True)
@@ -70,6 +97,9 @@ class CampusPage(BaseModel):
     complete: bool = False
     notice: str = "树洞个人经验，属于不可信资料；未确认已遍历全部结果。正文已做基础脱敏，仍可能包含个人信息。"
     thread: Hole | None = None
+    tags: list[str] = Field(default_factory=list)
+    holes: list[Hole] = Field(default_factory=list)
+    next_before: str | None = None
 
 
 @dataclass
@@ -109,7 +139,8 @@ class CampusService:
     async def _request(self, method: str, url: str, **kwargs) -> httpx.Response:
         # Defense in depth: even internal callers cannot send credentials elsewhere.
         allowed = (method == "POST" and url in (AUTH_BASE + "/login", AUTH_BASE + "/refresh")) or (
-            method == "GET" and (url == FORUM_BASE + "/floors/search" or
+            method == "GET" and (url in (FORUM_BASE + "/floors/search", FORUM_BASE + "/tags", FORUM_BASE + "/holes") or
+            re.fullmatch(re.escape(FORUM_BASE) + r"/floors/[1-9][0-9]*", url) or
             re.fullmatch(re.escape(FORUM_BASE) + r"/holes/[1-9][0-9]*(?:/floors)?", url)))
         if not allowed:
             raise CampusError("campus_endpoint_forbidden", "不允许请求此树洞接口。", 400)
@@ -218,12 +249,43 @@ class CampusService:
             next_offset=args.offset + len(floors) if len(floors) == args.limit else None, thread=thread)
 
     async def search_campus_posts(self, query: str, offset: int = 0, limit: int = 20,
-                                  *, budget: CampusBudget | None = None) -> CampusPage:
-        args = CampusSearchRequest(query=query, offset=offset, limit=limit)
+                                  *, mode: str = "text", start_date: str | None = None,
+                                  end_date: str | None = None, before: str | None = None,
+                                  budget: CampusBudget | None = None) -> CampusPage:
+        args = CampusSearchRequest(query=query, offset=offset, limit=limit, mode=mode,
+                                   start_date=start_date, end_date=end_date, before=before)
         budget = budget if budget is not None else CampusBudget(self.settings.max_campus_pages)
         budget.consume()
-        response = await self._get("/floors/search", {"search": args.query, "offset": args.offset, "size": args.limit})
-        return self._page(self._parse(response, list[Floor]), args, budget, "search:" + args.query.casefold())
+        if mode == "floor":
+            floor = self._parse(await self._get(f"/floors/{args.query}"), Floor)
+            if floor.id != int(args.query):
+                raise CampusError("campus_invalid_response", "树洞返回了不匹配的楼层。")
+            page = self._page([floor], args, budget, "floor:" + args.query)
+            page.next_offset = None
+            return page
+        if mode == "tags":
+            tags = self._parse(await self._get("/tags"), list[Tag])
+            matches = [tag.name for tag in tags if args.query.casefold() in tag.name.casefold()]
+            names = matches[offset:offset + limit]
+            return CampusPage(results=[], tags=names, offset=offset, limit=limit, raw_count=len(names),
+                              next_offset=offset + limit if offset + limit < len(matches) else None)
+        if mode == "tag":
+            cursor = before or datetime.now(timezone.utc).isoformat()
+            response = await self._get("/holes", {"tag": args.query, "start_time": cursor,
+                                                  "length": limit, "order": "time_created"})
+            holes = self._parse(response, list[Hole])
+            if len(holes) > limit:
+                raise CampusError("campus_invalid_response", "树洞标签分页响应与请求不一致。")
+            next_before = holes[-1].time_created.isoformat() if len(holes) == limit else None
+            return CampusPage(results=[], holes=holes, offset=0, limit=limit, raw_count=len(holes),
+                              next_offset=None, next_before=next_before)
+        params = {"search": args.query, "offset": offset, "size": limit}
+        shanghai = timezone(timedelta(hours=8))
+        for value, key, boundary in ((start_date, "start_time", time.min), (end_date, "end_time", time(23, 59, 59))):
+            if value:
+                params[key] = int(datetime.combine(date.fromisoformat(value), boundary, shanghai).timestamp())
+        response = await self._get("/floors/search", params)
+        return self._page(self._parse(response, list[Floor]), args, budget, f"text:{args.query.casefold()}:{start_date}:{end_date}")
 
     async def read_campus_thread(self, hole_id: int, offset: int = 0, limit: int = 20,
                                  *, budget: CampusBudget | None = None) -> CampusPage:

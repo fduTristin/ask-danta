@@ -31,7 +31,7 @@ TOOLS = [{"type": "function", "function": {
 }}]
 
 CAMPUS_TOOLS = [{"type": "function", "function": {
-    "name": "search_campus_posts", "description": "搜索获授权的树洞内容，返回洞号、正文、日期和引用编号。优先用一个明确姓名或主题短词，不堆叠同义词与问句；多词查询不保证同时匹配全部词。根据结果再换词或读取上下文。不提供楼层顺序或楼主身份。不是公开网页搜索。",
+    "name": "search_campus_posts", "description": "检索树洞。mode=text 按正文和可选日期查楼层；floor 用纯数字楼层 ID 取正文；tags 用部分名称找标签；tag 用完整标签名列出洞号，再按洞号读帖。优先用一个明确姓名或主题短词，不堆叠同义词与问句；多词查询不保证同时匹配全部词。根据结果再换词或读取上下文。不提供楼层顺序或楼主身份。不是公开网页搜索。",
     "parameters": CampusSearchRequest.model_json_schema(),
 }}, {"type": "function", "function": {
     "name": "read_campus_thread", "description": "按洞号分页读取帖子元数据和楼层上下文；每次只读取一页，不代表完整帖子。",

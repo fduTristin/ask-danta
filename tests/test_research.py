@@ -315,3 +315,31 @@ def test_cancelling_campus_tool_discards_turn_and_releases_session(tmp_path):
             assert cancelled == [True] and not session.busy
             assert session.history == session.web_history == session.sources == []
     asyncio.run(run())
+
+
+def test_agent_follows_historical_floor_pointer(tmp_path):
+    calls = 0
+
+    def handler(request):
+        nonlocal calls
+        if request.url.path == "/api/floors/search":
+            assert "end_time" in request.url.params
+            return httpx.Response(200, json=[floor(content="原讨论指路 ##456")])
+        if request.url.path == "/api/floors/456":
+            return httpx.Response(200, json=floor(456, "原楼合成资料"))
+        body = json.loads(request.content)
+        calls += 1
+        if calls == 1:
+            return completion(None, [call(name="search_campus_posts", arguments='{"query":"旧讨论","end_date":"2020-12-31"}')])
+        evidence = json.loads(body["messages"][-1]["content"])["results"][0]
+        if calls == 2:
+            assert "##456" in evidence["snippet"]
+            return completion(None, [call(name="search_campus_posts", arguments='{"mode":"floor","query":"456"}')])
+        assert evidence["snippet"] == "原楼合成资料" and evidence["id"] == "C2"
+        return completion("原楼记录了该经历 [C2]。")
+
+    with TestClient(create_app(config(tmp_path), httpx.MockTransport(handler))) as client:
+        session = client.post("/api/sessions").json()["session_id"]
+        final = post(client, session, "all", "帮我找以前的树洞原楼")[-1]
+        assert final["campus_pages"] == 2
+        assert [s["floor_id"] for s in final["session_sources"]] == [1, 456]

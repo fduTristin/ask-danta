@@ -428,3 +428,49 @@ def test_web_login_failure_keeps_existing_credentials_and_redacts(tmp_path, stat
         assert response.status_code == 401 and response.json()["error"]["code"] == "campus_login_failed"
         assert "private-password" not in response.text
     assert TokenStore(config.auth_path).load().access.get_secret_value() == "old-access"
+
+def test_historical_pointer_and_tag_lookup(tmp_path):
+    config = settings(tmp_path)
+    seed(config)
+    def handler(request):
+        params = request.url.params
+        if request.url.path == "/api/floors/search":
+            assert dict(params) == {"search": "archive", "size": "20", "offset": "0",
+                                    "start_time": "1577808000", "end_time": "1577894399"}
+            return httpx.Response(200, json=[floor(content="See ##456")])
+        if request.url.path == "/api/floors/456":
+            return httpx.Response(200, json=floor(456, content="original synthetic@example.invalid"))
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json=[{"name": "Archives"}, {"name": "Other"}])
+        assert request.url.path == "/api/holes" and params["tag"] == "Archives"
+        assert params["order"] == "time_created" and params["length"] == "1"
+        if params["start_time"] == "2020-01-01T00:00:00+00:00":
+            return httpx.Response(200, json=[])
+        return httpx.Response(200, json=[{"hole_id": 12, "time_created": "2020-01-01T00:00:00Z"}])
+
+    async def action(service):
+        search = service.search_campus_posts
+        budget = CampusBudget(5)
+        page = await search("archive", start_date="2020-01-01", end_date="2020-01-01", budget=budget)
+        assert page.results[0].content == "See ##456"
+        original = await search("456", mode="floor", budget=budget)
+        assert original.results[0].floor_id == 456 and original.results[0].redacted
+        names = await search("arch", mode="tags", budget=budget)
+        assert names.tags == ["Archives"]
+        tagged = await search(names.tags[0], mode="tag", limit=1, budget=budget)
+        assert tagged.holes[0].id == 12 and tagged.next_before
+        last = await search("Archives", mode="tag", before=tagged.next_before, limit=1, budget=budget)
+        assert not last.holes and last.next_before is None and budget.pages == 5
+    run_service(config, handler, action)
+
+
+@pytest.mark.parametrize("args", [
+    {"start_date": "2020-02-30"}, {"start_date": "2021-01-01", "end_date": "2020-12-31"},
+    {"mode": "floor", "query": "##1"}, {"mode": "tags", "end_date": "2020-01-01"},
+    {"mode": "tag", "before": "bad-date"},
+])
+def test_invalid_campus_lookup_rejected_before_network(tmp_path, args):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        run_service(settings(tmp_path), lambda request: pytest.fail("unexpected request"),
+                    lambda service: service.search_campus_posts(**({"query": "42"} | args)))
