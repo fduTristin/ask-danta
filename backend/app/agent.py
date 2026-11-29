@@ -34,7 +34,7 @@ CAMPUS_TOOLS = [{"type": "function", "function": {
     "name": "search_campus_posts", "description": "检索树洞。mode=text 按正文和可选日期查楼层；floor 用纯数字楼层 ID 取正文；tags 用部分名称找标签；tag 用完整标签名列出洞号，再按洞号读帖。优先用一个明确姓名或主题短词，不堆叠同义词与问句；多词查询不保证同时匹配全部词。根据结果再换词或读取上下文。不提供楼层顺序或楼主身份。不是公开网页搜索。",
     "parameters": CampusSearchRequest.model_json_schema(),
 }}, {"type": "function", "function": {
-    "name": "read_campus_thread", "description": "按洞号分页读取帖子元数据和楼层上下文；每次只读取一页，不代表完整帖子。",
+    "name": "read_campus_thread", "description": "按洞号读原文。长帖速览可设 prefer_summary=true，优先返回 DanXi AI 摘要与代表楼层线索；摘要不可用时返回原文一页。",
     "parameters": CampusThreadRequest.model_json_schema(),
 }}]
 PLAN_TOOL = {"type": "function", "function": {
@@ -506,7 +506,7 @@ class Agent:
             session.history.extend(new_turn)
             # Web-only requests must not resend earlier campus tool results or
             # answers derived from them. Preserve user conditions separately.
-            if any(s.get("source") == "campus" for s in sources) and mode == "all":
+            if mode == "all" and (campus_budget.pages or any(s.get("source") == "campus" for s in sources)):
                 session.web_history.extend([{"role": "user", "content": question},
                     {"role": "assistant", "content": "本轮可能使用树洞资料；仅网页模式下省略该回答，请按用户条件重新核实。"}])
             else:

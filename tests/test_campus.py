@@ -474,3 +474,35 @@ def test_invalid_campus_lookup_rejected_before_network(tmp_path, args):
     with pytest.raises(ValidationError):
         run_service(settings(tmp_path), lambda request: pytest.fail("unexpected request"),
                     lambda service: service.search_campus_posts(**({"query": "42"} | args)))
+
+
+@pytest.mark.parametrize("available,code,status,ready", [
+    (True, 1000, 200, True), (True, 1002, 200, False), (True, 2002, 200, False),
+    (True, 1000, 403, False), (False, 0, 200, False),
+])
+def test_thread_summary_and_original_fallback(tmp_path, available, code, status, ready):
+    config = settings(tmp_path)
+    seed(config)
+    paths = []
+    def handler(request):
+        path = request.url.path
+        paths.append(path)
+        if path == "/api/holes/12":
+            return httpx.Response(200, json={"id": 12, "time_created": "2024-01-01T00:00:00Z", "ai_summary_available": available})
+        if path.endswith("/summary"):
+            assert not request.url.params
+            return httpx.Response(status, json={"code": code, "data": {"hole_id": 12, "summary": "sample@example.com",
+                "branches": [{"label": "topic", "content": "discussion", "representative_floors": [7]}],
+                "interactions": [{"from_user": "private-name"}], "keywords": ["topic"]}})
+        assert path.endswith("/floors")
+        return httpx.Response(200, json=[floor()])
+    budget = CampusBudget(1)
+    result = run_service(config, handler, lambda s: s.read_campus_thread(12, prefer_summary=True, budget=budget))
+    assert budget.pages == 1
+    assert ("/api/holes/12/summary" in paths) == available
+    assert ("/api/holes/12/floors" in paths) != ready
+    if ready:
+        assert result.ai_summary.branches[0].representative_floors == [7] and not result.results
+        assert "sample@example.com" not in result.model_dump_json() and "private-name" not in result.model_dump_json()
+    else:
+        assert result.ai_summary is None and result.results[0].hole_id == 12

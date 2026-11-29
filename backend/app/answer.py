@@ -194,7 +194,7 @@ def review_payload(question: str, history: list[dict], sources: list[dict], turn
                             "arguments": tool_arguments.get(item.get('tool_call_id'), {})})
         if index >= turn_start and "error" in result:
             errors.append({"tool": tool_names.get(item.get("tool_call_id")), **result["error"]})
-        if isinstance(result.get('thread'), dict):
+        if isinstance(result.get('thread'), dict) and not result.get('ai_summary'):
             thread = result['thread']
             thread_reads.append({'hole_id': thread.get('id'), 'reported_reply_count': thread.get('reply'),
                 **{key: result.get(key) for key in ('offset', 'raw_count', 'has_more', 'complete')},

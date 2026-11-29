@@ -343,3 +343,48 @@ def test_agent_follows_historical_floor_pointer(tmp_path):
         final = post(client, session, "all", "帮我找以前的树洞原楼")[-1]
         assert final["campus_pages"] == 2
         assert [s["floor_id"] for s in final["session_sources"]] == [1, 456]
+
+
+def test_agent_previews_summary_then_cites_original_floor(tmp_path):
+    model_calls = 0
+    def handler(request):
+        nonlocal model_calls
+        if request.url.host == "forum.fduhole.com":
+            payloads = {
+                "/api/holes/12": {"id": 12, "time_created": "2021-01-01T00:00:00Z", "ai_summary_available": True},
+                "/api/holes/12/summary": {"code": 1000, "data": {"hole_id": 12, "summary": "synthetic overview",
+                    "branches": [{"label": "course", "content": "sample branch", "representative_floors": [456]}]}},
+                "/api/floors/456": floor(456, "synthetic original"),
+            }
+            return httpx.Response(200, json=payloads[request.url.path])
+        model_calls += 1
+        if model_calls == 1:
+            return completion(None, [call(name="read_campus_thread", arguments='{"hole_id":12,"prefer_summary":true}')])
+        data = json.loads(json.loads(request.content)["messages"][-1]["content"])
+        if model_calls == 2:
+            assert data["ai_summary"]["branches"][0]["representative_floors"] == [456] and not data["results"]
+            return completion(None, [call(name="search_campus_posts", arguments='{"mode":"floor","query":"456"}')])
+        assert data["results"][0]["snippet"] == "synthetic original"
+        return completion("原文记录了这一经历 [C1]。")
+    with TestClient(create_app(config(tmp_path), httpx.MockTransport(handler))) as client:
+        session = client.post("/api/sessions").json()["session_id"]
+        result = post(client, session, "all", "浏览长帖并核对原文")[-1]
+        assert result["campus_pages"] == 2
+        assert [s["floor_id"] for s in result["session_sources"]] == [456]
+
+
+def test_summary_only_turn_is_excluded_from_web_history(tmp_path):
+    def handler(request):
+        if request.url.path == "/api/holes/12":
+            return httpx.Response(200, json={"id": 12, "time_created": "2021-01-01T00:00:00Z", "ai_summary_available": True})
+        if request.url.path.endswith("/summary"):
+            return httpx.Response(200, json={"code": 1000, "data": {"hole_id": 12, "summary": "private overview"}})
+        messages = json.loads(request.content)["messages"]
+        if messages[-1]["role"] == "tool":
+            return completion("private overview")
+        return completion(None, [call(name="read_campus_thread", arguments='{"hole_id":12,"prefer_summary":true}')])
+    with TestClient(create_app(config(tmp_path), httpx.MockTransport(handler))) as client:
+        session = client.post("/api/sessions").json()["session_id"]
+        result = post(client, session, "all", "速览此帖")[-1]
+        assert result["campus_pages"] == 1 and not result["session_sources"]
+        assert "private overview" not in json.dumps(client.app.state.sessions[session].web_history)

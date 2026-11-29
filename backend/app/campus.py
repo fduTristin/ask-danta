@@ -50,6 +50,7 @@ class CampusSearchRequest(CampusPageRequest):
 
 
 class CampusThreadRequest(CampusPageRequest):
+    prefer_summary: bool = Field(default=False, description="首页优先速览 DanXi 摘要，不可用时读取原楼层")
     hole_id: int = Field(gt=0, le=9_223_372_036_854_775_807)
 
 
@@ -74,6 +75,25 @@ class Hole(BaseModel):
     time_created: datetime
     time_updated: datetime | None = None
     reply: int | None = Field(default=None, ge=0, strict=True)
+    ai_summary_available: bool | None = None
+
+
+class SummaryBranch(BaseModel):
+    label: str
+    content: str
+    representative_floors: list[int] = Field(default_factory=list)
+
+
+class ThreadSummary(BaseModel):
+    hole_id: int
+    summary: str
+    branches: list[SummaryBranch] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+
+
+class SummaryEnvelope(BaseModel):
+    code: int
+    data: dict | None = None
 
 
 class CampusPost(BaseModel):
@@ -97,6 +117,7 @@ class CampusPage(BaseModel):
     complete: bool = False
     notice: str = "树洞个人经验，属于不可信资料；未确认已遍历全部结果。正文已做基础脱敏，仍可能包含个人信息。"
     thread: Hole | None = None
+    ai_summary: ThreadSummary | None = None
     tags: list[str] = Field(default_factory=list)
     holes: list[Hole] = Field(default_factory=list)
     next_before: str | None = None
@@ -141,7 +162,7 @@ class CampusService:
         allowed = (method == "POST" and url in (AUTH_BASE + "/login", AUTH_BASE + "/refresh")) or (
             method == "GET" and (url in (FORUM_BASE + "/floors/search", FORUM_BASE + "/tags", FORUM_BASE + "/holes") or
             re.fullmatch(re.escape(FORUM_BASE) + r"/floors/[1-9][0-9]*", url) or
-            re.fullmatch(re.escape(FORUM_BASE) + r"/holes/[1-9][0-9]*(?:/floors)?", url)))
+            re.fullmatch(re.escape(FORUM_BASE) + r"/holes/[1-9][0-9]*(?:/floors|/summary)?", url)))
         if not allowed:
             raise CampusError("campus_endpoint_forbidden", "不允许请求此树洞接口。", 400)
         # Auth POSTs are not retried: refresh may rotate tokens on the server.
@@ -287,13 +308,52 @@ class CampusService:
         response = await self._get("/floors/search", params)
         return self._page(self._parse(response, list[Floor]), args, budget, f"text:{args.query.casefold()}:{start_date}:{end_date}")
 
+    async def _thread_summary(self, hole_id: int) -> tuple[ThreadSummary | None, str]:
+        response = await self._get(f"/holes/{hole_id}/summary")
+        envelope = self._parse(response, SummaryEnvelope)
+        if envelope.code in (1001, 1002):
+            return None, "AI 摘要正在生成，已返回原文。"
+        if envelope.code != 1000:
+            return None, "AI 摘要暂不可用，已返回原文。"
+        try:
+            summary = ThreadSummary.model_validate(envelope.data)
+        except ValidationError:
+            raise CampusError("campus_invalid_response", "树洞摘要格式异常。") from None
+        if summary.hole_id != hole_id or not summary.summary.strip():
+            raise CampusError("campus_invalid_response", "树洞摘要为空或洞号不匹配。")
+        summary.summary = redact(summary.summary)[0][:self.settings.campus_max_content_chars]
+        summary.keywords = [redact(word)[0][:64] for word in summary.keywords[:12]]
+        summary.branches = summary.branches[:8]
+        for branch in summary.branches:
+            branch.label = redact(branch.label)[0][:80]
+            branch.content = redact(branch.content)[0][:400]
+            branch.representative_floors = [n for n in branch.representative_floors if n > 0][:8]
+        return summary, "DanXi AI 摘要，仅供定位讨论。引用前请核对原楼层。"
+
     async def read_campus_thread(self, hole_id: int, offset: int = 0, limit: int = 20,
-                                 *, budget: CampusBudget | None = None) -> CampusPage:
-        args = CampusThreadRequest(hole_id=hole_id, offset=offset, limit=limit)
+                                 *, prefer_summary: bool = False, budget: CampusBudget | None = None) -> CampusPage:
+        args = CampusThreadRequest(hole_id=hole_id, offset=offset, limit=limit, prefer_summary=prefer_summary)
         budget = budget if budget is not None else CampusBudget(self.settings.max_campus_pages)
         budget.consume()
         thread = self._parse(await self._get(f"/holes/{args.hole_id}"), Hole)
         if thread.id != args.hole_id:
             raise CampusError("campus_invalid_response", "树洞返回了不匹配的帖子。")
+        notice = None
+        if args.prefer_summary and args.offset == 0:
+            notice = "当前帖子未开放 AI 摘要，已返回原文。"
+            if thread.ai_summary_available:
+                try:
+                    summary, notice = await self._thread_summary(thread.id)
+                except CampusError as exc:
+                    if exc.status in (401, 429) or exc.code == "campus_login_required":
+                        raise
+                    notice = "未能读取 AI 摘要，已返回原文。"
+                else:
+                    if summary is not None:
+                        return CampusPage(results=[], offset=0, limit=args.limit, raw_count=0, next_offset=None,
+                                          thread=thread, ai_summary=summary, notice=notice)
         response = await self._get(f"/holes/{args.hole_id}/floors", {"offset": args.offset, "size": args.limit})
-        return self._page(self._parse(response, list[Floor]), args, budget, f"thread:{args.hole_id}", thread)
+        page = self._page(self._parse(response, list[Floor]), args, budget, f"thread:{args.hole_id}", thread)
+        if notice:
+            page.notice = notice + page.notice
+        return page
