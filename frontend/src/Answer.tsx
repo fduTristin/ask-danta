@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Check, Copy, Link, RotateCcw, X } from 'lucide-react';
+import { Check, Copy, Link, MessagesSquare, RotateCcw, X } from 'lucide-react';
 import type { Message, Source } from './api';
 import { RunProgress } from './RunProgress';
 import { CampusImage } from './CampusImage';
@@ -96,16 +96,62 @@ export function Answer({ message, index, onRetry, disabled }: { message: Message
       {message.status === 'incomplete' && onRetry && <button type="button" disabled={disabled} onClick={onRetry}><RotateCcw />重新发送</button>}
       {!!sources.length && <button type="button" aria-expanded={open} aria-controls={`sources-${index}`} onClick={event => open ? closeSources() : showSources(undefined, event.currentTarget)}><Link />来源 {sources.length}</button>}</div>
     {copyError && <p role="status" className="notice">{copyError}</p>}
-    {open && <div className="answer-sources" id={`sources-${index}`} ref={panel} tabIndex={-1} aria-label="本回答引用来源"><div className="source-heading"><strong>本回答的依据</strong><button type="button" aria-label="收起来源并返回回答" onClick={closeSources}><X /></button></div>{sources.map(source => <SourceCard key={source.id} source={source} selected={selected === source.id} />)}</div>}
+    {open && <div className="answer-sources" id={`sources-${index}`} ref={panel} tabIndex={-1} aria-label="本回答引用来源"><div className="source-heading"><strong>本回答的依据</strong><button type="button" aria-label="收起来源并返回回答" onClick={closeSources}><X /></button></div><SourceList sources={sources} selected={selected} /></div>}
   </article>;
 }
 
+const campusDate = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hour12: false,
+});
+
+function SourceList({ sources, selected }: { sources: Source[]; selected?: string }) {
+  const groups: Source[][] = [];
+  const threads = new Map<number, Source[]>();
+  for (const source of sources) {
+    const group = source.source === 'campus' && source.hole_id != null ? threads.get(source.hole_id) : undefined;
+    if (group) {
+      group.push(source);
+    } else {
+      const items = [source];
+      groups.push(items);
+      if (source.source === 'campus' && source.hole_id != null) threads.set(source.hole_id, items);
+    }
+  }
+  return groups.map(items => {
+    const first = items[0];
+    if (first.source !== 'campus') return <SourceCard key={first.id} source={first} selected={selected === first.id} />;
+    return <section className="campus-thread" key={first.id}>
+      <header className="campus-thread-head"><MessagesSquare size={16} aria-hidden="true" />
+        <strong>树洞{first.hole_id != null && ` #${first.hole_id}`}</strong>
+      </header>
+      {items.map(source => <CampusFloor key={source.id} source={source} selected={selected === source.id} />)}
+      <footer>个人经验 · 仅展示本次引用的片段</footer>
+    </section>;
+  });
+}
+
+function CampusFloor({ source, selected }: { source: Source; selected: boolean }) {
+  const date = source.published_at ? new Date(source.published_at) : undefined;
+  return <section className={`source-card campus-floor ${selected ? 'selected' : ''}`} data-source={source.id} tabIndex={-1}>
+    <header className="campus-floor-meta">
+      <span className="campus-citation">{source.id}</span>
+      {source.floor_id != null && <span title={`楼层 ID ${source.floor_id}`}>##{source.floor_id}</span>}
+      {date && Number.isFinite(date.getTime())
+        ? <time dateTime={source.published_at!} title="上海时间">{campusDate.format(date)}</time>
+        : <span className="campus-date-unknown">日期未知</span>}
+    </header>
+    <div className="markdown source-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={sourceComponents}>{source.snippet}</ReactMarkdown></div>
+    {(source.truncated || source.redacted || source.is_mock) && <small>{[source.is_mock && '合成样例', source.truncated && '内容已截断', source.redacted && '已做基础脱敏'].filter(Boolean).join(' · ')}</small>}
+  </section>;
+}
+
 function SourceCard({ source, selected }: { source: Source; selected: boolean }) {
-  const url = !source.is_mock && source.source !== 'campus' ? webUrl(source.url) : undefined;
+  const url = !source.is_mock ? webUrl(source.url) : undefined;
   return <section className={`source-card ${selected ? 'selected' : ''}`} data-source={source.id} tabIndex={-1}>
-    <div className="source-kind">{source.id} · {source.source === 'campus' ? '树洞经验' : source.is_mock ? '合成样例' : '公开网页'} · {source.published_at || '日期未知'}</div>
-    <strong>{source.source === 'campus' ? `树洞 #${source.hole_id} · 楼层 ID ${source.floor_id}` : url ? <a href={url} target="_blank" rel="noreferrer noopener">{source.title}</a> : source.title}</strong>
-    {source.source === 'campus' ? <div className="markdown source-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={sourceComponents}>{source.snippet}</ReactMarkdown></div> : <p>{source.snippet}</p>}
-    <small>{source.source === 'campus' ? '个人经验，不代表官方规定；未确认已读完整帖子。' : source.page_read ? source.page_truncated ? '已读取部分网页正文。' : '已读取网页文本。' : '当前依据为搜索摘要。'}{source.truncated ? ' 内容已截断。' : ''}{source.redacted ? ' 已做基础脱敏。' : ''}</small>
+    <div className="source-kind">{source.id} · {source.is_mock ? '合成样例' : '公开网页'} · {source.published_at || '日期未知'}</div>
+    <strong>{url ? <a href={url} target="_blank" rel="noreferrer noopener">{source.title}</a> : source.title}</strong>
+    <p>{source.snippet}</p>
+    <small>{source.page_read ? source.page_truncated ? '已读取部分网页正文。' : '已读取网页文本。' : '当前依据为搜索摘要。'}{source.truncated ? ' 内容已截断。' : ''}{source.redacted ? ' 已做基础脱敏。' : ''}</small>
   </section>;
 }
