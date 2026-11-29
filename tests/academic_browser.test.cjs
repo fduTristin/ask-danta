@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('../frontend/node_modules/playwright');
 const { AcademicBrowser, allowed } = require('../scripts/academic-browser.cjs');
 
-test('real Chromium session scopes cookies, changes accounts and clears on logout', async () => {
+test('real Chromium session scopes cookies, shares the identity session across services and clears on logout', async () => {
   const login = new AcademicBrowser(async () => {
     const browser = await chromium.launch({ headless: true });
     const newContext = browser.newContext.bind(browser);
@@ -20,6 +20,7 @@ test('real Chromium session scopes cookies, changes accounts and clears on logou
     assert.deepEqual(await login.command({ action: 'login', system: 'undergraduate' }), { ok: true });
     await login.context.addCookies([
       { name: 'session', value: 'synthetic-secret', domain: 'fdjwgl.fudan.edu.cn', path: '/', httpOnly: true },
+      { name: 'identity', value: 'synthetic-id', domain: 'id.fudan.edu.cn', path: '/' },
       { name: 'unrelated', value: 'must-not-transfer', domain: 'other.example', path: '/' },
     ]);
     const result = await login.command({ action: 'cookies', system: 'undergraduate' });
@@ -29,7 +30,8 @@ test('real Chromium session scopes cookies, changes accounts and clears on logou
     assert.equal((await login.command({ action: 'cookies', system: 'postgraduate' })).status, 401);
     const previous = login.browser;
     assert.deepEqual(await login.command({ action: 'login', system: 'postgraduate' }), { ok: true });
-    assert.equal(previous.isConnected(), false);
+    assert.equal(previous, login.browser);
+    assert.deepEqual((await login.context.cookies('https://id.fudan.edu.cn')).map(cookie => cookie.name), ['identity']);
     assert.deepEqual((await login.command({ action: 'cookies', system: 'postgraduate' })).cookies, []);
     await login.page.close();
     assert.deepEqual(await login.command({ action: 'login', system: 'postgraduate' }), { ok: true });

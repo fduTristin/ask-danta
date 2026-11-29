@@ -12,10 +12,21 @@ export async function syncAcademic(options: SyncOptions, live = false) {
   return result.data;
 }
 
-export async function loginAcademic(system: SyncOptions['system']) {
+async function openAcademicService(system: SyncOptions['system']) {
   const result = window.academic ? await window.academic.login(system)
     : await api<{ error?: string }>('/api/schedule/login', 'POST', { system }, 60_000);
-  if (result.error) throw new Error(result.error);
+  if (result.error) throw new ApiError(result.error, 502);
+}
+
+export async function loginAcademic(system: SyncOptions['system']) {
+  try {
+    await openAcademicService(system);
+    return system;
+  } catch (error) {
+    if (system !== 'postgraduate' || !(error instanceof ApiError) || error.status !== 502) throw error;
+    await openAcademicService('postgraduate_backup');
+    return 'postgraduate_backup' as const;
+  }
 }
 
 export async function logoutAcademic() {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Plus, RefreshCw, BookOpen, GraduationCap, Ellipsis } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Plus, RefreshCw, BookOpen, GraduationCap } from 'lucide-react';
 import { Modal } from './Modal';
 import { api, ApiError, errorText } from './api';
 import { syncAcademic, loginAcademic, logoutAcademic } from './academic';
@@ -10,7 +10,7 @@ const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '�
 const timeLabel = (event: ScheduleEvent) => `${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`;
 const minutes = (value: string) => Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16));
 
-export function Schedule() {
+export function Schedule({ revision }: { revision: number }) {
   const [data, setData] = useState<ScheduleData>({ events: [], sync: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -19,8 +19,6 @@ export function Schedule() {
   const [editor, setEditor] = useState<ScheduleEvent | 'new' | null>(null);
   const [selected, setSelected] = useState<ScheduleEvent | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [syncOpen, setSyncOpen] = useState(false);
-  const [syncNeedsLogin, setSyncNeedsLogin] = useState(false);
   const [working, setWorking] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [draftStart, setDraftStart] = useState<string>();
@@ -39,7 +37,7 @@ export function Schedule() {
     catch (cause) { setError(errorText(cause)); }
     finally { setLoading(false); }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [revision]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 3000);
@@ -53,14 +51,14 @@ export function Schedule() {
   }, [start, loading]);
   function openEvent(event: ScheduleEvent) { setSelected(event); setDeleting(false); setError(''); }
   async function refreshAcademic() {
-    if (!data.sync) { setSyncOpen(true); return; }
+    if (!data.sync) return;
     setSyncing(true); setError('');
     try {
       const updated = await syncAcademic({ system: data.sync.system as AcademicSystem, semester_start: data.sync.semester_start, remember_login: data.sync.remembered ?? true });
       setData(updated); setError(updated.sync?.warnings.find(text => text.includes('钥匙串')) || '');
       setNotice('课表已更新。');
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 401) { setSyncNeedsLogin(true); setSyncOpen(true); }
+      if (cause instanceof ApiError && cause.status === 401) setError('教务登录已失效，请前往「设置 → 账号」重新登录。');
       else setError(errorText(cause));
     } finally { setSyncing(false); }
   }
@@ -80,9 +78,8 @@ export function Schedule() {
       <h1>日程</h1>
       <div className="schedule-date-nav"><button aria-label="上一周" title="上一周" onClick={() => setAnchor(addDays(anchor, -7))}><ChevronLeft /></button>{weekNumber !== null && <span className="schedule-week-label" aria-label="当前教学周">{weekNumber > 0 ? `第 ${weekNumber} 周` : '学期前'}</span>}<button aria-label="下一周" title="下一周" onClick={() => setAnchor(addDays(anchor, 7))}><ChevronRight /></button></div>
       <div className="schedule-actions">
-        <button aria-label={data.sync ? '更新课表' : '连接教务'} title={syncing ? '更新中…' : data.sync ? '更新课表' : '连接教务'} disabled={syncing || loading} onClick={() => void refreshAcademic()}><RefreshCw className={syncing ? 'is-spinning' : ''} /></button>
+        {data.sync && <button aria-label="更新课表" title={syncing ? '更新中…' : '更新课表'} disabled={syncing || loading} onClick={() => void refreshAcademic()}><RefreshCw className={syncing ? 'is-spinning' : ''} /></button>}
         <button aria-label="添加日程" title="添加日程" disabled={loading} onClick={() => addAt(anchor)}><Plus /></button>
-        <details className="schedule-more" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false; }} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}><summary aria-label="更多日程操作" title="更多"><Ellipsis /></summary><div><button disabled={syncing} onClick={event => { event.currentTarget.closest('details')!.open = false; setSyncOpen(true); }}>教务设置</button></div></details>
       </div>
     </header>
     {error && !selected && <div className="schedule-feedback inline-error" role="alert">{error}<button disabled={syncing} onClick={() => data.sync ? void refreshAcademic() : void load()}>重试</button></div>}
@@ -102,7 +99,7 @@ export function Schedule() {
           </div>
         </div>
         <div className="schedule-list">
-          {!events.length && <div className="schedule-empty"><CalendarDays /><h2>这一周暂无日程</h2>{!data.sync && <button onClick={() => setSyncOpen(true)}>连接教务</button>}</div>}
+          {!events.length && <div className="schedule-empty"><CalendarDays /><h2>这一周暂无日程</h2></div>}
           {days.map(day => {
             const items = events.filter(event => event.start.startsWith(day));
             return items.length > 0 && <section key={day}><h2>{Number(day.slice(5, 7))}/{Number(day.slice(-2))} <span>{weekdays[(new Date(day + 'T12:00:00').getDay() + 6) % 7]}{day === today() ? ' · 今天' : ''}</span></h2>{items.map(event => <button className={`schedule-list-event ${event.kind}`} key={`${event.id}-${event.start}`} onClick={() => openEvent(event)}><span className="event-time">{timeLabel(event)}</span>{event.kind === 'course' ? <BookOpen /> : <GraduationCap />}<span className="event-description"><strong>{event.title}</strong><small>{event.location || '地点待定'}{event.teacher && ` · ${event.teacher}`}</small></span><span className="event-kind">{event.kind === 'course' ? '课程' : '考试'}</span></button>)}</section>;
@@ -115,7 +112,6 @@ export function Schedule() {
       {selected.source === 'manual' && <div className="modal-actions">{deleting ? <><button disabled={working} onClick={() => setDeleting(false)}>取消</button><button className="danger" disabled={working} onClick={() => void remove()}>{working ? '删除中…' : '确认删除'}</button></> : <><button className="danger" onClick={() => setDeleting(true)}>删除</button><button className="primary" onClick={() => { setEditor(data.events.find(item => item.id === selected.id)!); setSelected(null); }}>编辑日程</button></>}</div>}
     </Modal>}
     {editor && <EventEditor event={editor === 'new' ? undefined : editor} date={draftStart?.slice(0, 10) || anchor} initialStart={draftStart} close={() => setEditor(null)} saved={value => { setData(value); setEditor(null); setNotice('日程已保存。'); }} />}
-    {syncOpen && <SyncDialog current={data} needsLogin={syncNeedsLogin} close={() => { setSyncOpen(false); setSyncNeedsLogin(false); }} saved={value => { setData(value); setNotice(value.sync ? '课表已更新。' : '已移除教务日程。'); setError(value.sync?.warnings.find(text => text.includes('钥匙串')) || ''); }} />}
   </main>;
 }
 
@@ -151,16 +147,18 @@ function EventEditor({ event, date, initialStart, close, saved }: { event?: Sche
   </form></Modal>;
 }
 
-function SyncDialog({ current, needsLogin, close, saved }: { current: ScheduleData; needsLogin: boolean; close: () => void; saved: (data: ScheduleData) => void }) {
+export function SyncDialog({ current, close, saved }: { current: ScheduleData; close: () => void; saved: (data: ScheduleData) => void }) {
   const [system, setSystem] = useState<AcademicSystem>((current.sync?.system as AcademicSystem) || 'undergraduate');
   const [first, setFirst] = useState(current.sync?.semester_start || '');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(needsLogin ? '登录已失效，请重新登录。原有课表仍可查看。' : '');
+  const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [clear, setClear] = useState(false);
   const [remember, setRemember] = useState(current.sync?.remembered ?? true);
   const [waiting, setWaiting] = useState(false);
-  const [requiresLogin, setRequiresLogin] = useState(needsLogin);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginService, setLoginService] = useState<AcademicSystem>(system);
   const running = useRef(false);
   const resume = useRef<() => void>(() => {});
   resume.current = () => { if (waiting && !running.current) void action('sync'); };
@@ -178,15 +176,45 @@ function SyncDialog({ current, needsLogin, close, saved }: { current: ScheduleDa
       if (kind === 'login' || kind === 'sync') {
         if (system !== 'undergraduate' && (!first || new Date(first + 'T12:00:00').getDay() !== 1)) throw new Error('请选择学期第一周的周一日期。');
       }
+      if (kind === 'sync' && !waiting && (username || password)) {
+        if (!username.trim() || !password) throw new Error('请输入学号和密码。');
+        const body = { system, username: username.trim(), password, semester_start: first || null, remember_login: remember };
+        setPassword('');
+        try {
+          const result = await api<ScheduleData>('/api/schedule/identity-login', 'POST', body, 90_000);
+          saved(result); close();
+        } catch (cause) {
+          if (!(cause instanceof ApiError)) throw cause;
+          if (cause.status === 502 && system === 'postgraduate') setLoginService(await loginAcademic('postgraduate_backup'));
+          else if ([401, 428].includes(cause.status)) setLoginService(await loginAcademic(system));
+          else throw cause; setWaiting(true);
+          setMessage('请在学校窗口完成身份验证，返回后会自动同步。');
+        }
+        return;
+      }
       if (kind === 'sync') {
-        const result = await syncAcademic({ system, semester_start: first || undefined, remember_login: remember }, waiting);
+        let result: ScheduleData;
+        const service = waiting ? loginService : system;
+        try {
+          result = await syncAcademic({ system: service, semester_start: first || undefined, remember_login: remember }, waiting);
+        } catch (cause) {
+          if (!(cause instanceof ApiError)) throw cause;
+          if (cause.status === 502 && service === 'postgraduate') {
+            setLoginService(await loginAcademic('postgraduate_backup'));
+          } else if (cause.status === 401 && !waiting) {
+            setLoginService(await loginAcademic(system));
+          } else throw cause;
+          setWaiting(true);
+          setMessage('请在教务窗口完成登录。返回这里后会自动同步。');
+          return;
+        }
         saved(result); setWaiting(false); close();
       } else {
         if (kind === 'login') {
-          await loginAcademic(system); setWaiting(true);
+          setLoginService(await loginAcademic(system)); setWaiting(true);
           setMessage('请在教务窗口完成登录。返回这里后会自动同步。');
         } else {
-          await logoutAcademic(); setWaiting(false); setRequiresLogin(true);
+          await logoutAcademic(); setWaiting(false);
           setMessage('已退出并清除记住的登录，本地日程仍保留。');
         }
       }
@@ -196,13 +224,15 @@ function SyncDialog({ current, needsLogin, close, saved }: { current: ScheduleDa
   }
   return <Modal title="教务同步" close={close} locked={busy} className="schedule-modal">
     {current.sync && <p className="schedule-sync-time">上次同步 {current.sync.updated_at.slice(0, 16).replace('T', ' ')}</p>}
-    <fieldset disabled={busy || waiting} className="schedule-fields"><label>教务系统<select value={system} onChange={e => { setSystem(e.target.value as AcademicSystem); setRequiresLogin(true); setMessage(''); setError(''); }}><option value="undergraduate">本科生教务系统</option><option value="postgraduate">研究生选课系统</option><option value="postgraduate_backup">研究生选课系统（备用入口）</option></select></label>
+    <fieldset disabled={busy || waiting} className="schedule-fields"><label>复旦学号<input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} /></label>
+      <label>统一身份认证密码<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
+      <label>教务系统<select value={system === 'postgraduate_backup' ? 'postgraduate' : system} onChange={e => { setSystem(e.target.value as AcademicSystem);  setMessage(''); setError(''); }}><option value="undergraduate">本科生教务系统</option><option value="postgraduate">研究生选课系统</option></select></label>
       {system !== 'undergraduate' && <><label>学期第一周的周一<input type="date" required value={first} onChange={e => setFirst(e.target.value)} /></label><p className="notice">研究生系统仅同步课表，考试安排请手动添加。</p></>}
       <label className="schedule-checkbox"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />记住登录</label>
     </fieldset>
     <details className="schedule-privacy"><summary>同步说明</summary><p>记住登录会在本机加密保存会话，学校要求重新验证时仍需登录。日程仅保存在本机；更新保留手动日程。更换账号前请退出登录。</p></details>
     {error && <p className="inline-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}{current.sync?.warnings.map(text => <p className="notice" key={text}>{text}</p>)}
-    <div className="modal-actions">{(waiting || current.sync) && <button disabled={busy} onClick={() => void action('login')}>{waiting ? '重新打开登录窗口' : '打开教务登录'}</button>}<button className="primary" disabled={busy} onClick={() => void action(waiting ? 'sync' : requiresLogin || !current.sync ? 'login' : 'sync')}>{busy ? '处理中…' : waiting ? '完成登录，继续同步' : requiresLogin && current.sync ? '重新登录' : current.sync ? '更新课表' : '连接并同步'}</button></div>
+    <div className="modal-actions">{(waiting || current.sync) && <button disabled={busy} onClick={() => void action('login')}>{waiting ? '重新打开登录窗口' : '打开教务登录'}</button>}<button className="primary" disabled={busy} onClick={() => void action('sync')}>{busy ? '处理中…' : waiting ? '完成登录，继续同步' : current.sync ? '更新课表' : '连接并同步'}</button></div>
     <div className="schedule-sync-footer"><button disabled={busy} onClick={() => void action('logout')}>退出教务登录</button>{current.sync && <button className="danger" disabled={busy} onClick={() => setClear(true)}>移除已同步日程</button>}</div>
     {clear && <div className="schedule-clear"><p>移除本机已同步的全部课表与考试？手动日程会保留。</p><button disabled={busy} onClick={() => setClear(false)}>取消</button><button className="danger" disabled={busy} onClick={() => void action('clear')}>确认移除</button></div>}
   </Modal>;

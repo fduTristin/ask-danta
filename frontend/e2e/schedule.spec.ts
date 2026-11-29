@@ -7,8 +7,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openAcademicSettings(page: Page) {
-  await page.getByLabel('更多日程操作').click();
-  await page.getByRole('button', { name: '教务设置', exact: true }).click();
+  await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '设置' }).click();
+  await page.getByRole('button', { name: '账号', exact: true }).click();
+  await page.getByRole('button', { name: '复旦统一身份认证', exact: true }).click();
 }
 
 const importedSlot = (id: string, start: string, end: string, overrides: Partial<ScheduleEvent> = {}): ScheduleEvent => ({ id, source: 'academic', kind: 'course', title: '合成机器学习', start: `2026-11-23T${start}:00`, end: `2026-11-23T${end}:00`, location: '合成教室', teacher: '合成教师', notes: '', repeat_until: null, ...overrides });
@@ -137,6 +138,7 @@ for (const platform of ['Web', 'desktop']) test(`${platform} academic connection
   });
   await page.route('**/api/schedule/sync-session', route => {
     expect(route.request().postDataJSON()).toEqual({ system: 'postgraduate', semester_start: '2026-09-07', remember_login: true });
+    if (!calls.includes('login')) return route.fulfill({ status: 401, json: { detail: '请登录' } });
     calls.push('sync');
     if (fail) return route.fulfill({ status: 401, json: { detail: '请先打开所选教务系统并完成登录。' } });
     connected = true;
@@ -154,7 +156,7 @@ for (const platform of ['Web', 'desktop']) test(`${platform} academic connection
   await expect(page.getByRole('alert')).toContainText('完成登录');
   fail = false;
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: '关闭设置' }).click();
   await expect(page.locator('.calendar-event')).toContainText('合成机器学习');
   await page.getByRole('button', { name: '更新课表' }).click();
   await expect(page.getByRole('button', { name: '更新课表' })).toBeEnabled();
@@ -167,7 +169,7 @@ for (const platform of ['Web', 'desktop']) test(`${platform} academic connection
   await page.getByRole('button', { name: '退出教务登录' }).click();
   await expect(page.getByRole('dialog').getByRole('status')).toContainText('本地日程仍保留');
   await page.getByRole('button', { name: '关闭教务同步' }).click();
-  expect(calls).toEqual(['login', 'sync', 'sync', 'saved', 'saved', 'logout']);
+  expect(calls).toEqual(['saved', 'login', 'sync', 'sync', 'saved', 'saved', 'logout']);
 });
 
 test('compact header, teaching weeks and unified calendar', async ({ page }) => {
@@ -222,7 +224,7 @@ test('courses and exams share one week with desktop sync feedback', async ({ pag
   await page.addInitScript(() => {
     Object.assign(window, { academic: {
       login: async () => ({ ok: true }), logout: async () => ({ ok: true }),
-      sync: async () => ({ error: '合成同步失败，原有日程已保留。' }),
+      sync: async () => ({ error: '合成同步失败，原有日程已保留。', status: 502 }),
     } });
   });
   await page.goto('/');
@@ -234,12 +236,37 @@ test('courses and exams share one week with desktop sync feedback', async ({ pag
   await expect(page.locator('.calendar-event')).toHaveCount(6);
   await openAcademicSettings(page);
   await page.getByRole('button', { name: '连接并同步' }).click();
-  await page.getByRole('button', { name: '完成登录，继续同步' }).click();
   await expect(page.getByRole('alert')).toContainText('原有日程已保留');
   await page.getByRole('button', { name: '关闭教务同步' }).click();
+  await page.getByRole('button', { name: '关闭设置' }).click();
   await expect(page.locator('.calendar-event')).toHaveCount(6);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: '../.private/verification/schedule-mobile.png' });
   const data = await (await request.get('/api/schedule')).json();
   for (const event of data.events) await request.delete('/api/schedule/events/' + event.id);
+});
+
+for (const platform of ['Web', 'desktop']) test(`${platform} uses Fudan ID credentials from account settings`, async ({ page }) => {
+  if (platform === 'desktop') await page.addInitScript(() => {
+    window.desktop = { platform: 'win32' };
+  });
+  await page.route('**/api/schedule', route => route.fulfill({ json: { events: [], sync: null } }));
+  let attempts = 0;
+  await page.route('**/api/schedule/identity-login', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ username: 'synthetic', password: 'synthetic-password', system: 'undergraduate' });
+    attempts++;
+    return attempts === 1 ? route.fulfill({ status: 403, json: { detail: '学号或密码错误。' } })
+      : route.fulfill({ json: { events: [], sync: null } });
+  });
+  await page.goto('/');
+  await openAcademicSettings(page);
+  await page.getByLabel('复旦学号').fill('synthetic');
+  await page.getByLabel('统一身份认证密码').fill('synthetic-password');
+  await page.getByRole('button', { name: '连接并同步' }).click();
+  await expect(page.getByRole('alert')).toContainText('学号或密码错误');
+  await expect(page.getByLabel('统一身份认证密码')).toHaveValue('');
+  await page.getByLabel('统一身份认证密码').fill('synthetic-password');
+  await page.getByRole('button', { name: '连接并同步' }).click();
+  await expect(page.getByRole('button', { name: '关闭设置' })).toBeVisible();
+  expect(attempts).toBe(2);
 });

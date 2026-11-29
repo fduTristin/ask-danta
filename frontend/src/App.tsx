@@ -18,6 +18,7 @@ type Run = { controller: AbortController; id: string; question: string; progress
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export function App() {
+  const [revision, setRevision] = useState(0);
   const [page, setPage] = useState<'home' | 'schedule'>('home');
   const [health, setHealth] = useState<Health | null>(null);
   const [connectionError, setConnectionError] = useState('');
@@ -388,8 +389,8 @@ export function App() {
         </div>
       </div>
     </main>
-    {page === 'schedule' && <Schedule />}
-    {settingsOpen && <SettingsPanel health={health} busy={activeBusy || runs.current.size > 0 || list.some(item => item.busy)} initialCategory={settingsCategory} close={() => setSettingsOpen(false)} onSaved={refreshHealth} />}
+    {page === 'schedule' && <Schedule revision={revision} />}
+    {settingsOpen && <SettingsPanel onScheduleChanged={() => setRevision(value => value + 1)} health={health} busy={activeBusy || runs.current.size > 0 || list.some(item => item.busy)} initialCategory={settingsCategory} close={() => setSettingsOpen(false)} onSaved={refreshHealth} />}
     {consent && <Modal title="启用树洞检索" close={() => setConsent(false)}><p>允许把检索到的相关树洞片段发送给已配置的模型，用于回答你的问题。回答及必要引用片段会保存在本机聊天记录中。</p><div className="modal-actions"><button onClick={() => setConsent(false)}>取消</button><button className="primary" onClick={() => { localStorage.setItem('danta-campus-consent', '1'); setConsent(false); void changeMode(consentMode, true); }}>允许使用</button></div></Modal>}
     {action && <Modal title={action.kind === 'rename' ? '重命名对话' : '删除对话'} close={() => setAction(null)} locked={working}>
       <form onSubmit={event => { event.preventDefault(); void performAction(); }}>

@@ -37,7 +37,7 @@ class AcademicBrowser {
       return { cookies: cookies.map(({ name, value, domain, path, secure }) => ({ name, value, domain, path, secure })) };
     }
     if (action !== 'login') return { error: '操作无效。', status: 422 };
-    if (!this.browser?.isConnected() || this.system !== system) {
+    if (!this.browser?.isConnected()) {
       await this.close();
       try {
         this.browser = await this.launch();
@@ -47,19 +47,21 @@ class AcademicBrowser {
           if (request.isNavigationRequest() && request.frame().parentFrame() === null && !allowed(request.url())) return route.abort();
           return route.fallback();
         });
-        this.system = system;
       } catch {
         await this.close();
         return { error: '无法启动教务登录窗口。请重新运行 python scripts/setup.py 安装浏览器，并在本机桌面环境中使用。', status: 503 };
       }
     }
+    if (this.system !== system && this.page && !this.page.isClosed()) await this.page.close();
     if (!this.page || this.page.isClosed()) this.page = await this.context.newPage();
     await this.page.bringToFront();
     try {
-      await this.page.goto(services[system], { waitUntil: 'domcontentloaded', timeout: 25000 });
+      const response = await this.page.goto(services[system], { waitUntil: 'domcontentloaded', timeout: 25000 });
+      if (response && !response.ok()) throw new Error();
+      this.system = system;
       return { ok: true };
     } catch {
-      return { error: '无法打开教务页面，请检查校园网络，或切换研究生备用入口后重试。', status: 502 };
+      return { error: '无法打开教务页面，请检查校园网络后重试。', status: 502 };
     }
   }
 }

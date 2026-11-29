@@ -25,6 +25,7 @@ from .campus_auth import CampusError, CampusLoginRequest
 from .sessions import SessionStore, SessionStorageError, SessionUpdate, SessionFork, SessionEdit, fork_session
 from .progress import Progress
 from .schedule import EventInput, ScheduleStore
+from .academic_identity import IdentityLogin, authenticate
 from .academic import SyncOptions, SyncRequest, fetch_schedule
 from .academic_browser import AcademicBrowser
 from .academic_session import AcademicSessionStore
@@ -167,6 +168,17 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
         if body.remember_login and not remembered:
             meta["warnings"].append("本次同步已完成，但系统钥匙串不可用，登录仅在本次运行期间保留。")
         return app.state.schedule.replace_sync(events, meta)
+
+    @app.post("/api/schedule/identity-login")
+    async def identity_login(body: IdentityLogin):
+        if app.state.schedule_syncing:
+            raise HTTPException(409, "日程正在同步，请稍候。")
+        app.state.schedule_syncing = True
+        try:
+            auth = await authenticate(body, transport)
+            return await sync_and_remember(auth)
+        finally:
+            app.state.schedule_syncing = False
 
     @app.post("/api/schedule/sync-saved")
     async def synchronize_saved_schedule(body: SyncOptions):

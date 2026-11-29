@@ -16,14 +16,8 @@
 .schedule-heading { min-height: 72px; padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
 .schedule-heading h1 { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 0; letter-spacing: -.5px; }
 .schedule-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.schedule-actions > button, .schedule-more summary { width: 36px; height: 36px; padding: 8px; border-radius: 8px; }
+.schedule-actions > button { width: 36px; height: 36px; padding: 8px; border-radius: 8px; }
 .schedule-actions svg, .schedule-date-nav svg { width: 18px; height: 18px; }
-.schedule-more { position: relative; }
-.schedule-more summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: center; }
-.schedule-more summary::-webkit-details-marker { display: none; }
-.schedule-more summary:hover, .schedule-more[open] summary { background: #f0f0f0; }
-.schedule-more > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 140px; padding: 5px; background: #fff; border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 4px 16px #00000012; }
-.schedule-more > div button { width: 100%; justify-content: flex-start; font-size: 14px; }
 .schedule-date-nav { display: flex; align-items: center; gap: 4px; }
 .schedule-date-nav > button { padding: 8px; }
 .schedule-fields select { color: inherit; background: #fff; border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 14px; }

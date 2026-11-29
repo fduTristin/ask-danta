@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, Globe, SlidersHorizontal, UserRound } from 'lucide-react';
 import { Modal } from './Modal';
+import { SyncDialog } from './Schedule';
+import type { ScheduleData } from './schedule-data';
 import { CampusLogin } from './CampusLogin';
 import { api, errorText } from './api';
 import type { Health, RuntimeSettings } from './api';
@@ -12,9 +14,10 @@ const categories = [
   { id: 'account', title: '账号', icon: UserRound }, { id: 'advanced', title: '高级', icon: SlidersHorizontal },
 ] as const;
 
-export function SettingsPanel({ health, busy, initialCategory = 'model', close, onSaved }: {
-  health: Health | null; busy: boolean; initialCategory?: Category; close: () => void; onSaved: () => Promise<void>;
+export function SettingsPanel({ onScheduleChanged, health, busy, initialCategory = 'model', close, onSaved }: {
+  onScheduleChanged: () => void; health: Health | null; busy: boolean; initialCategory?: Category; close: () => void; onSaved: () => Promise<void>;
 }) {
+  const [academic, setAcademic] = useState<ScheduleData | null>(null);
   const [category, setCategory] = useState<Category>(initialCategory);
   const [saved, setSaved] = useState<RuntimeSettings | null>(null);
   const [draft, setDraft] = useState<RuntimeSettings | null>(null);
@@ -70,12 +73,21 @@ export function SettingsPanel({ health, busy, initialCategory = 'model', close, 
     return <label className="setting-row" key={name}><span>{label}</span><input type="number" min={min} max={max} step={name.endsWith('_seconds') ? 'any' : 1} required={!nullable} value={String(draft?.[name] ?? '')} placeholder={nullable ? '跟随通用超时' : undefined} onChange={event => update(name, event.target.value === '' && nullable ? null : event.target.value === '' ? '' : Number(event.target.value))} /></label>;
   }
 
+  async function openAcademic() {
+    setLoginBusy(true); setError('');
+    try { setAcademic(await api<ScheduleData>('/api/schedule')); }
+    catch (cause) { setError(errorText(cause)); }
+    finally { setLoginBusy(false); }
+  }
+  if (academic) return <SyncDialog current={academic} close={() => setAcademic(null)} saved={value => { setAcademic(value); onScheduleChanged(); }} />;
+
   return <Modal title="设置" className="settings-modal" close={close} locked={saving || loginBusy}>
     <div className="settings-layout">
       <nav className="settings-nav" aria-label="设置分类">{categories.map(item => <button key={item.id} type="button" aria-current={category === item.id ? 'page' : undefined} onClick={() => { setCategory(item.id); setNotice(''); }}><item.icon />{item.title}</button>)}</nav>
       <div className="settings-content">
         <h3>{categories.find(item => item.id === category)?.title}</h3>
-        {category === 'account' ? <CampusLogin enabled={!!health} loginSupported={(health?.stage || 0) >= 3} credentialsPresent={!!health?.campus.tools_enabled} onLoggedIn={onSaved} onBusyChange={setLoginBusy} /> : <>
+        {category === 'account' ? <><CampusLogin enabled={!!health} loginSupported={(health?.stage || 0) >= 3} credentialsPresent={!!health?.campus.tools_enabled} onLoggedIn={onSaved} onBusyChange={setLoginBusy} />
+          <div className="section-heading"><strong>复旦账号</strong><button type="button" className="text-button" disabled={loginBusy} onClick={() => void openAcademic()}>复旦统一身份认证</button></div></> : <>
           {loading && <p className="help" role="status">正在读取设置…</p>}
           {!loading && !draft && <button onClick={() => void load()}>重新加载设置</button>}
           {draft && <form id="settings-form" onSubmit={event => void save(event)}>
