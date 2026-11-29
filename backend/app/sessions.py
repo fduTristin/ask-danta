@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 
 from .agent import Session
+from .answer import citation_ids
 from .campus_auth import restrict_file
 
 
@@ -120,12 +121,12 @@ class SessionStore:
                         if step["status"] == "running":
                             step["status"] = "interrupted"
                 session = Session(**data)
-                # Older releases missed lowercase citations when attaching sources.
+                # Older releases missed lowercase or fullwidth-bracket citations when attaching sources.
                 # Recover only existing, real evidence from this same conversation.
                 for message in session.messages:
                     if message.get("role") != "assistant":
                         continue
-                    missing = {sid.upper() for sid in re.findall(r"\[([wc][1-9][0-9]*)\]", message.get("content", ""))}
+                    missing = citation_ids(message.get("content", ""))
                     missing -= {source["id"] for source in message.get("sources", [])}
                     recovered = [deepcopy(source) for source in session.sources
                                  if source["id"] in missing and not source.get("is_mock")

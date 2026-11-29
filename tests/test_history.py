@@ -109,7 +109,7 @@ def test_restore_missing_lowercase_sources_without_crossing_source_permissions(t
     source = {'id': 'C121', 'source': 'campus', 'is_mock': False, 'snippet': '合成历史资料'}
     session = Session(sources=[source, {'id': 'W2', 'source': 'web', 'is_mock': True}])
     session.messages = [
-        {'role': 'assistant', 'content': '已有经验[c121]，不存在[c999]，合成[w2]', 'sources': [], 'source_mode': 'all'},
+        {'role': 'assistant', 'content': '已有经验［C121］，不存在[c999]，合成[w2]', 'sources': [], 'source_mode': 'all'},
         {'role': 'assistant', 'content': '不能补入校内内容[c121]', 'sources': [], 'source_mode': 'web'},
         {'role': 'assistant', 'content': '已有关联[c121]', 'sources': [{**source, 'snippet': '保留当时的摘录'}]},
     ]

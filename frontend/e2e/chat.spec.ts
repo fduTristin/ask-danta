@@ -124,7 +124,7 @@ test('lowercase campus citations open real source cards and preserve code text',
     if (route.request().method() === 'GET' && Array.isArray(data.messages)) {
       for (const message of data.messages) {
         if (message.role !== 'assistant') continue;
-        message.content = '选课建议[c121]，另一处引用[C121]。不存在[c999]。代码 `[c121]`。';
+        message.content = '选课建议[c121]，另一处引用［C121］。不存在[c999]。代码 `[c121]`。';
         message.sources = [{ id: 'C121', source: 'campus', title: '合成资料', snippet: '用于检查引用关联的合成摘录', hole_id: 12, floor_id: 34, is_mock: false, published_at: null, truncated: false }];
       }
     }
