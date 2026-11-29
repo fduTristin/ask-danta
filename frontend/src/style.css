@@ -45,11 +45,13 @@ label { display: block; }
 .history-label { font-size: 12px; color: #627e9b; padding: 0 12px; margin-bottom: 12px; }
 .history-empty { font-size: 12px; color: var(--muted); padding: 4px 12px; }
 .history-row { display: flex; align-items: center; border-radius: 10px; margin: 4px 0; }
-.history-row.selected { background: var(--selected); color: var(--blue); }
+.history-row:hover { background: #eaf2fc; color: var(--blue); }
+.history-row.selected,
+.history-row:has(> .history-more[aria-expanded="true"]) { background: var(--selected); color: var(--blue); }
 .history-title { flex: 1; min-width: 0; justify-content: flex-start; text-align: left; font-size: 13px; padding: 10px 10px 10px 12px; }
 .history-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-more { width: 32px; padding: 5px; flex-shrink: 0; }
-.history-more[aria-expanded="true"] { background: #dbeafb; color: var(--blue); }
+.history-row > button:hover:not(:disabled) { background: transparent; color: inherit; }
 .history-menu { position: fixed; z-index: 40; width: 184px; padding: 5px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: 0 8px 28px #182c4324, 0 2px 6px #182c430d; color: #222c39; }
 .history-menu button { width: 100%; justify-content: flex-start; gap: 11px; min-height: 40px; padding: 8px 12px; font-size: 13px; border-radius: 7px; }
 .history-menu button:focus-visible { outline-offset: -2px; }

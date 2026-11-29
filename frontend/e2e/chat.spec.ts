@@ -174,11 +174,20 @@ test('history actions float without resizing rows and remain usable in the mobil
       await expect(page.getByRole('dialog', { name: '历史会话' })).toBeVisible();
     }
     const row = page.locator('.history-row').last();
+    const title = row.locator('.history-title');
     const trigger = row.getByRole('button', { name: /^管理对话：/ });
     await trigger.scrollIntoViewIfNeeded();
+    await title.hover();
+    await expect(row).toHaveCSS('background-color', 'rgb(234, 242, 252)');
+    await expect(title).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await trigger.hover();
+    await expect(row).toHaveCSS('background-color', 'rgb(234, 242, 252)');
+    await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     const before = (await row.boundingBox())!;
     await trigger.click();
     await expect(menu).toBeVisible();
+    await expect(row).toHaveCSS('background-color', 'rgb(219, 234, 251)');
+    await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(page.getByRole('menuitem', { name: '重命名', exact: true })).toBeFocused();
     const after = (await row.boundingBox())!;
     expect(after.height).toBe(before.height);
@@ -202,7 +211,7 @@ test('history actions float without resizing rows and remain usable in the mobil
     await page.keyboard.press('Tab');
     await expect(menu).toHaveCount(0);
     await trigger.click();
-    await page.locator('.brand').click();
+    await page.getByRole('heading', { name: 'Ask Danta', exact: true }).click();
     await expect(menu).toHaveCount(0);
     await trigger.click();
     await page.locator('.history').evaluate(element => element.dispatchEvent(new Event('scroll')));
