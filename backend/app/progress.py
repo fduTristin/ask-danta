@@ -8,6 +8,8 @@ TOOLS = {
     "search_web": "搜索公开网页",
     "read_web": "读取网页正文",
     "search_campus_posts": "搜索树洞讨论",
+    "search_course_reviews": "搜索蛋壳课程",
+    "read_course_reviews": "读取蛋壳课评",
     "read_campus_thread": "读取帖子上下文",
 }
 

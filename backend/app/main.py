@@ -15,6 +15,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
+from .danke import router as danke_router
 from .config import Settings
 from .runtime_settings import SETTINGS_FILE, RuntimeSettingsStore, SettingsStorageError, SettingsPatch, public_settings
 from .search import SearchError, SearchRequest, SearchResponse, SearchService
@@ -72,6 +73,8 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
 
     app = FastAPI(title="Ask Danta", version="1.0.1", lifespan=lifespan)
 
+    app.include_router(danke_router)
+
     @app.exception_handler(SettingsStorageError)
     async def settings_storage_error(request: Request, exc: SettingsStorageError):
         return JSONResponse(status_code=503, content={"error": {"code": "settings_storage_error", "message": str(exc)}},
@@ -79,7 +82,7 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
 
     @app.middleware("http")
     async def protect_settings(request: Request, call_next):
-        if request.url.path == "/api/settings" or request.url.path.startswith("/api/schedule"):
+        if request.url.path == "/api/settings" or request.url.path.startswith(("/api/schedule", "/api/danke/")):
             origin = request.headers.get("origin")
             try:
                 foreign = bool(origin and (urlsplit(origin).hostname != request.url.hostname or urlsplit(origin).scheme not in ("http", "https")))
@@ -90,7 +93,7 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
             if request.method in ("PATCH", "POST", "PUT") and request.headers.get("content-type", "").split(";")[0] != "application/json":
                 return JSONResponse(status_code=415, content={"detail": "设置请求必须使用 JSON。"})
         response = await call_next(request)
-        if request.url.path == "/api/settings" or request.url.path.startswith("/api/schedule"):
+        if request.url.path == "/api/settings" or request.url.path.startswith(("/api/schedule", "/api/danke/")):
             response.headers["Cache-Control"] = "no-store"
         return response
 

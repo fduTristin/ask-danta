@@ -27,7 +27,7 @@ test('source menu supports keyboard selection and stays within desktop and narro
   await trigger.press('ArrowDown');
   await expect(page.getByRole('menuitemradio', { name: '自动选择' })).toBeFocused();
   await page.keyboard.press('End');
-  await expect(page.getByRole('menuitemradio', { name: '网页 + 树洞', exact: true })).toBeFocused();
+  await expect(page.getByRole('menuitemradio', { name: '网页 + 树洞 + 课评', exact: true })).toBeFocused();
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
@@ -545,9 +545,9 @@ test('settings preserve conversation and login enables a consented data-source c
   await expect(page.locator('.login-success')).toBeVisible();
   await expect(page.getByLabel('树洞密码')).toHaveCount(0);
   await page.getByRole('button', { name: '关闭设置', exact: true }).click();
-  await chooseSource(page, '网页 + 树洞');
+  await chooseSource(page, '网页 + 树洞 + 课评');
   await page.getByRole('button', { name: '允许使用', exact: true }).click();
-  await expect(page.getByRole('button', { name: '搜索范围：网页 + 树洞', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '搜索范围：网页 + 树洞 + 课评', exact: true })).toBeVisible();
   await chooseSource(page, '仅网页');
   await page.reload();
   await expect(page.getByRole('button', { name: '搜索范围：仅网页', exact: true })).toBeVisible();

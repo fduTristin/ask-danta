@@ -19,7 +19,7 @@ class FactCheck(BaseModel):
 class AnswerAudit(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     corrections: list[Annotated[str, Field(min_length=1, max_length=800)]] = Field(max_length=8)
-    required_actions: list[Literal['search_web', 'read_web', 'search_campus_posts', 'read_campus_thread']] = Field(default_factory=list, max_length=4)
+    required_actions: list[Literal['search_web', 'read_web', 'search_campus_posts', 'read_campus_thread', 'search_course_reviews', 'read_course_reviews']] = Field(default_factory=list, max_length=6)
     facts: list[FactCheck] = Field(default_factory=list, max_length=8)
 
 
@@ -48,7 +48,7 @@ def model_view(value):
     result = {key: model_view(item) for key, item in value.items() if key != 'floor_id'}
     if value.get('ai_summary') and value.get('source') == 'campus':
         return result
-    if value.get('source') == 'campus':
+    if value.get('source') == 'campus' and 'review_id' not in value:
         result['title'] = f"树洞 #{value.get('hole_id', '')} · 来源 {value.get('id', '')}"
         result['speaker_and_position'] = '未提供楼层顺序或是否楼主；只用来源编号引用'
     return result
@@ -106,7 +106,9 @@ def requested_actions(question: str) -> set[str]:
         target = match.group(1)
         if re.search(r'树洞|帖子', target):
             actions.add('search_campus_posts')
-        if re.search(r'官网|官方|网页|公开', target) or not re.search(r'树洞|帖子', target):
+        if re.search(r'蛋壳|课评', target):
+            actions.add('search_course_reviews')
+        if re.search(r'官网|官方|网页|公开', target) or not re.search(r'树洞|帖子|蛋壳|课评', target):
             actions.add('search_web')
     for match in re.finditer(r'(?:^|请|并|再|先|，|。|；|：)(?:读取|阅读|读一下|读一读)([^。！？；]{0,60})', text):
         target = match.group(1)
@@ -167,7 +169,7 @@ def review_payload(question: str, history: list[dict], sources: list[dict], turn
     """
     known = {s["id"] for s in sources if not s["is_mock"]}
     evidence = {s["id"]: {key: value for key, value in s.items() if key in (
-        "id", "source", "title", "url", "snippet", "published_at", "is_mock", "hole_id", "floor_id",
+        "id", "source", "title", "url", "snippet", "published_at", "is_mock", "hole_id", "floor_id", "review_id", "overall",
         "thread_read", "ai_summary", "page_read", "page_truncated", "truncated")}
         for s in sources}
     errors = []

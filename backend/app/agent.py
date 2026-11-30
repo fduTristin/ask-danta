@@ -17,6 +17,7 @@ from .search import SearchError, SearchRequest, SearchService
 from .reader import PageReader, ReadRequest
 from .prompts import SYSTEM, REVIEW, AUDIT
 from .campus import CampusService, CampusBudget, CampusSearchRequest, CampusThreadRequest
+from . import danke
 from .campus_auth import CampusError
 from .research import ResearchPlan, load_research_skill
 from .answer import (AnswerAudit, answer_issues, character_limit, citation_ids, review_payload,
@@ -37,13 +38,20 @@ CAMPUS_TOOLS = [{"type": "function", "function": {
     "name": "read_campus_thread", "description": "按洞号读原文。长帖速览可设 prefer_summary=true，优先返回 DanXi AI 摘要与代表楼层线索；摘要不可用时返回原文一页。",
     "parameters": CampusThreadRequest.model_json_schema(),
 }}]
+for name, description, schema in (
+    ("search_course_reviews", "按课程名、课程代码或教师搜索蛋壳课程组，返回组 ID 和课评数量，再用 read_course_reviews 读取原文。", danke.GroupSearch),
+    ("read_course_reviews", "读取指定课程组的蛋壳课评和评分，可按教师筛选或翻页。", danke.ReviewRead),
+):
+    CAMPUS_TOOLS.append({"type": "function", "function": {"name": name, "description": description,
+                         "parameters": schema.model_json_schema()}})
+CAMPUS_ACTIONS = {tool["function"]["name"] for tool in CAMPUS_TOOLS}
 PLAN_TOOL = {"type": "function", "function": {
     "name": "plan_research", "description": "复杂校园调研记录或更新子问题、证据缺口和下一步行动，应用 ask-danta-research Skill；简单聊天不用。只记录工作计划，不记录内部思考。",
     "parameters": ResearchPlan.model_json_schema(),
 }}
 ARGUMENTS = {"search_web": SearchRequest, "read_web": ReadRequest,
              "search_campus_posts": CampusSearchRequest, "read_campus_thread": CampusThreadRequest,
-             "plan_research": ResearchPlan}
+             "plan_research": ResearchPlan, "search_course_reviews": danke.GroupSearch, "read_course_reviews": danke.ReviewRead}
 MAX_REVIEW_CALLS = 4
 
 
@@ -123,7 +131,7 @@ class Agent:
         no_retrieval = retrieval_forbidden(question)
         required_actions = requested_actions(question) if self.settings.answer_review_enabled else set()
         if not campus_allowed:
-            required_actions.difference_update(('search_campus_posts', 'read_campus_thread'))
+            required_actions.difference_update(CAMPUS_ACTIONS)
         attempted_actions = set()
 
         def available_tools():
@@ -141,7 +149,7 @@ class Agent:
         def missing_actions():
             missing = required_actions - attempted_actions
             if not campus_allowed:
-                missing.difference_update(('search_campus_posts', 'read_campus_thread'))
+                missing.difference_update(CAMPUS_ACTIONS)
             return missing
         answer = ""
         reviewed = False
@@ -159,7 +167,7 @@ class Agent:
                    "review_seconds": 0.0, "review_prompt_tokens": 0, "review_completion_tokens": 0,
                    "blocked_tool_calls": 0}
         system = {"role": "system", "content": SYSTEM + "\n当前日期：" + datetime.now(timezone(timedelta(hours=8))).date().isoformat()
-                  + "\n本轮数据源权限：" + ("公开网页与树洞只读工具。" if campus_allowed else "仅公开网页；不得调用树洞工具或引用此前树洞资料。")
+                  + "\n本轮数据源权限：" + ("可使用公开网页、树洞和蛋壳课评的只读工具。" if campus_allowed else "仅公开网页；不得调用树洞工具或引用此前树洞资料。")
                   + "\n已加载 Skill：" + self.skill.name + "\n适用条件：" + self.skill.description + "\n" + self.skill.instructions
                   + ("\n" + warnings[0] if warnings else "")}
         if limit is not None:
@@ -189,7 +197,7 @@ class Agent:
                 budget_reasons.append(code)
             notice = {
                 "tool_budget_exhausted": f"本轮已用完 {self.settings.max_tool_calls} 次工具调用，回答基于已取得的资料。",
-                "campus_page_budget_exhausted": f"本轮已用完 {campus_budget.max_pages} 页树洞检索额度，尚未覆盖的讨论未继续读取。",
+                "campus_page_budget_exhausted": f"本轮已用完 {campus_budget.max_pages} 页校园检索额度，尚未覆盖的讨论未继续读取。",
                 "retrieval_time_budget_exhausted": "本轮检索时间已用完，已停止查找并留出时间整理回答。",
             }[code]
             if notice not in warnings:
@@ -396,7 +404,7 @@ class Agent:
                                 raise SearchError(stop_reason, note_budget(stop_reason))
                             # A withdrawn source cannot consume the other source's
                             # remaining allowance. Model calls still have a hard cap.
-                            if call.function.name in ("search_campus_posts", "read_campus_thread") and campus_allowed and campus_budget.pages >= campus_budget.max_pages:
+                            if call.function.name in CAMPUS_ACTIONS and campus_allowed and campus_budget.pages >= campus_budget.max_pages:
                                 metrics["blocked_tool_calls"] += 1
                                 raise CampusError("campus_page_budget_exhausted", note_budget("campus_page_budget_exhausted"), 429)
                             calls += 1  # Invalid/unknown attempts also consume budget.
@@ -404,7 +412,7 @@ class Agent:
                                 raise SearchError("unknown_tool", "不允许执行此工具。")
                             if no_retrieval:
                                 raise SearchError('retrieval_not_allowed', '用户要求只用已有证据，本轮不执行新检索或读取。')
-                            if call.function.name in ("search_campus_posts", "read_campus_thread") and not campus_allowed:
+                            if call.function.name in CAMPUS_ACTIONS and not campus_allowed:
                                 raise SearchError("source_not_allowed", "本轮未授权或无法使用树洞，只能使用公开网页。")
                             try:
                                 args = ARGUMENTS[call.function.name].model_validate_json(call.function.arguments)
@@ -421,6 +429,23 @@ class Agent:
                                     raise SearchError("source_not_allowed", "计划包含未授权的树洞来源，请调整为公开网页。")
                                 plan = args.model_dump()
                                 result = {"skill": self.skill.name, "plan": plan, "remaining_campus_pages": campus_budget.max_pages - campus_budget.pages}
+                            elif isinstance(args, danke.GroupSearch):
+                                campus_budget.consume()
+                                groups = await within(danke.search(self.campus, args.query, args.page), deadline - reserve)
+                                result = groups.model_dump()
+                            elif isinstance(args, danke.ReviewRead):
+                                campus_budget.consume()
+                                group = await within(danke.detail(self.campus, args.group_id), deadline - reserve)
+                                result = danke.evidence(group, args, self.settings.campus_max_content_chars)
+                                for item in result["results"]:
+                                    existing = next((s for s in sources if s.get("review_id") == item["review_id"]), None)
+                                    if existing:
+                                        item["id"] = existing["id"]
+                                        existing.update(item)
+                                    else:
+                                        item["id"] = f"C{1 + sum(s.get('source') == 'campus' for s in sources)}"
+                                        sources.append(item)
+                                    current_sources.append(item)
                             elif isinstance(args, (CampusSearchRequest, CampusThreadRequest)):
                                 method = self.campus.search_campus_posts if isinstance(args, CampusSearchRequest) else self.campus.read_campus_thread
                                 response = await within(method(**args.model_dump(), budget=campus_budget), deadline - reserve)
@@ -441,7 +466,7 @@ class Agent:
                                     result["summary_source_id"] = source["id"]
                                 enriched = []
                                 for item in result["results"]:
-                                    source = next((s for s in sources if s.get("source") == "campus" and s["hole_id"] == item["hole_id"] and s.get("floor_id") == item["floor_id"]), None)
+                                    source = next((s for s in sources if s.get("source") == "campus" and s.get("hole_id") == item["hole_id"] and s.get("floor_id") == item["floor_id"]), None)
                                     fields = {**item, "title": f"树洞 #{item['hole_id']} · 楼层 ID {item['floor_id']}",
                                               "snippet": item["content"], "published_at": item["time_created"], "is_mock": False}
                                     fields.pop("content")  # One copy of each body in model context and session sources.

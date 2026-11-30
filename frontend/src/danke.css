@@ -1,0 +1,32 @@
+.danke-scroll { height: 100%; overflow: auto; }
+.danke-body { max-width: 840px; margin: auto; padding: 36px clamp(18px, 4vw, 56px) 64px; overflow-wrap: anywhere; }
+.desktop-window .danke-body { padding-top: 50px; }
+.danke-body > header, .danke-actions, .danke-heading, .danke-search, .danke-body button { display: flex; align-items: center; gap: 10px; }
+.danke-body > header { color: #00529b; margin-bottom: 28px; }
+.danke-body h1 { font-size: 25px; margin: 0; color: #192b3a; }
+.danke-body h2 { font-size: 20px; margin: 8px 0 15px; }
+.danke-body h3 { font-size: 17px; margin: 6px 0 12px; }
+.danke-body small, .danke-review dt { color: #637384; }
+.danke-body section { margin-top: 24px; }
+.danke-body input, .danke-body select, .danke-body textarea { font: inherit; min-width: 0; border: 1px solid #ccd7e0; border-radius: 7px; padding: 8px 10px; background: white; color: inherit; }
+.danke-search { padding: 5px 5px 5px 12px; border: 1px solid #cdd8e3; border-radius: 9px; }
+.danke-search input { flex: 1; border: 0; }
+.danke-body button { padding: 8px 12px; border: 1px solid #d4dee7; border-radius: 7px; background: white; color: #214663; }
+.danke-body button:hover:enabled { background: #edf4fb; }
+.danke-body button.primary { background: #00529b; color: white; border-color: transparent; }
+.danke-body button.primary:hover:enabled { background: #00437f; }
+.danke-body button:disabled { opacity: .55; }
+.danke-heading, .danke-row { justify-content: space-between; }
+.danke-body button.danke-row { width: 100%; text-align: left; padding: 14px 4px; border: 0; border-bottom: 1px solid #e4e9ee; border-radius: 0; }
+.danke-row small { display: block; margin-top: 4px; }
+.danke-actions { margin: 16px 0; flex-wrap: wrap; }
+.danke-actions select { max-width: 100%; }
+.danke-review { padding: 20px 0; border-bottom: 1px solid #e4e9ee; }
+.danke-review dl { display: flex; gap: 10px 20px; flex-wrap: wrap; font-size: 13px; }
+.danke-review dl div { display: flex; gap: 5px; }
+.danke-review dd { margin: 0; }
+.danke-editor fieldset { border: 1px solid #d6e0ea; padding: 16px; border-radius: 10px; min-width: 0; }
+.danke-editor legend { font-weight: 600; }
+.danke-editor label { display: grid; gap: 5px; margin: 8px 0; font-size: 14px; }
+.danke-ratings { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.danke-body [role=alert] { color: #973f35; }

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, PanelLeft, Settings2, Square, SquarePen } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, PanelLeft, Settings2, Square, SquarePen } from 'lucide-react';
 import HomeIcon from './icons/openai/Home';
 import CalendarIcon from './icons/openai/Calendar';
+import { Danke } from './Danke';
 import { Schedule } from './Schedule';
 import { Answer } from './Answer';
 import { UserMessage } from './UserMessage';
@@ -19,7 +20,7 @@ const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export function App() {
   const [revision, setRevision] = useState(0);
-  const [page, setPage] = useState<'home' | 'schedule'>('home');
+  const [page, setPage] = useState<'home' | 'schedule' | 'danke'>('home');
   const [health, setHealth] = useState<Health | null>(null);
   const [connectionError, setConnectionError] = useState('');
   const [list, setList] = useState<Summary[]>([]);
@@ -296,7 +297,7 @@ export function App() {
         }
         if (latest.busy) { install(latest); setInfo('这段对话仍在回答，可以等待或停止。'); return; }
       }
-      if (effectiveMode === 'all' && !localStorage.getItem('danta-campus-consent')) { setConsentMode(mode); setConsent(true); return; }
+      if (effectiveMode === 'all' && !localStorage.getItem('danta-campus-consent-v2')) { setConsentMode(mode); setConsent(true); return; }
       if (editIndex !== undefined && sessionRef.current) {
         const original = sessionRef.current;
         const target = await api<Session>(`/api/sessions/${original.session_id}/${intent}`, 'POST', {
@@ -319,7 +320,7 @@ export function App() {
   async function changeMode(next: SourceMode, consented = false) {
     if (activeBusy || actionLock.current) return;
     if (next === 'all' && !campusReady) { setSettingsCategory('account'); setSettingsOpen(true); if (mobile) setSidebar(false); return; }
-    if ((next === 'all' || next === 'auto' && campusReady) && !consented && !localStorage.getItem('danta-campus-consent')) { setConsentMode(next); setConsent(true); return; }
+    if ((next === 'all' || next === 'auto' && campusReady) && !consented && !localStorage.getItem('danta-campus-consent-v2')) { setConsentMode(next); setConsent(true); return; }
     actionLock.current = true; setWorking(true);
     try { if (sessionRef.current) install(await api<Session>(`/api/sessions/${sessionRef.current.session_id}`, 'PATCH', { source_preference: next })); setMode(next); setError(''); }
     catch (cause) { setError(errorText(cause)); }
@@ -356,7 +357,7 @@ export function App() {
 
   return <div className={`app ${sidebar && !mobile && page === 'home' ? '' : 'sidebar-closed'}`}>
     {window.desktop && <div className="window-drag-region" aria-hidden="true" />}
-    <nav className="app-rail" aria-label="主导航" aria-hidden={mobile && sidebar && page === 'home' ? true : undefined} inert={mobile && sidebar && page === 'home'}><button aria-label="Home" aria-current={page === 'home' ? 'page' : undefined} onClick={() => setPage('home')}><HomeIcon aria-hidden="true" /><span className="nav-tooltip" role="tooltip">Home</span></button><button aria-label="日程" aria-current={page === 'schedule' ? 'page' : undefined} onClick={() => setPage('schedule')}><CalendarIcon aria-hidden="true" /><span className="nav-tooltip" role="tooltip">日程</span></button><button className="rail-settings" aria-label="设置" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); if (mobile) setSidebar(false); }}><Settings2 /><span className="nav-tooltip" role="tooltip">设置</span></button></nav>
+    <nav className="app-rail" aria-label="主导航" aria-hidden={mobile && sidebar && page === 'home' ? true : undefined} inert={mobile && sidebar && page === 'home'}><button aria-label="Home" aria-current={page === 'home' ? 'page' : undefined} onClick={() => setPage('home')}><HomeIcon aria-hidden="true" /><span className="nav-tooltip" role="tooltip">Home</span></button><button aria-label="日程" aria-current={page === 'schedule' ? 'page' : undefined} onClick={() => setPage('schedule')}><CalendarIcon aria-hidden="true" /><span className="nav-tooltip" role="tooltip">日程</span></button><button aria-label="蛋壳课评" aria-current={page === 'danke' ? 'page' : undefined} onClick={() => setPage('danke')}><BookOpen aria-hidden="true" /><span className="nav-tooltip" role="tooltip">蛋壳课评</span></button><button className="rail-settings" aria-label="设置" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); if (mobile) setSidebar(false); }}><Settings2 /><span className="nav-tooltip" role="tooltip">设置</span></button></nav>
     {!mobile && sidebar && page === 'home' && <aside className="sidebar">{sidebarContent}</aside>}
     {mobile && sidebar && page === 'home' && <Modal title="历史会话" drawer close={() => setSidebar(false)}>{sidebarContent}</Modal>}
     <main className="main" hidden={page !== 'home'}>
@@ -389,9 +390,10 @@ export function App() {
         </div>
       </div>
     </main>
+    {page === 'danke' && <Danke ready={campusReady} login={() => { setSettingsCategory('account'); setSettingsOpen(true); }} />}
     {page === 'schedule' && <Schedule revision={revision} />}
     {settingsOpen && <SettingsPanel onScheduleChanged={() => setRevision(value => value + 1)} health={health} busy={activeBusy || runs.current.size > 0 || list.some(item => item.busy)} initialCategory={settingsCategory} close={() => setSettingsOpen(false)} onSaved={refreshHealth} />}
-    {consent && <Modal title="启用树洞检索" close={() => setConsent(false)}><p>允许把检索到的相关树洞片段发送给已配置的模型，用于回答你的问题。回答及必要引用片段会保存在本机聊天记录中。</p><div className="modal-actions"><button onClick={() => setConsent(false)}>取消</button><button className="primary" onClick={() => { localStorage.setItem('danta-campus-consent', '1'); setConsent(false); void changeMode(consentMode, true); }}>允许使用</button></div></Modal>}
+    {consent && <Modal title="启用校园检索" close={() => setConsent(false)}><p>允许把检索到的树洞帖子和蛋壳课评片段发送给已配置的模型，用于回答你的问题。回答及必要引用片段会保存在本机聊天记录中。</p><div className="modal-actions"><button onClick={() => setConsent(false)}>取消</button><button className="primary" onClick={() => { localStorage.setItem('danta-campus-consent-v2', '1'); setConsent(false); void changeMode(consentMode, true); }}>允许使用</button></div></Modal>}
     {action && <Modal title={action.kind === 'rename' ? '重命名对话' : '删除对话'} close={() => setAction(null)} locked={working}>
       <form onSubmit={event => { event.preventDefault(); void performAction(); }}>
         {action.kind === 'rename' ? <label>对话名称<input autoFocus value={rename} maxLength={80} required onChange={event => setRename(event.target.value)} /></label> : <p>这段对话的消息与引用将从本机删除，操作无法撤销。</p>}

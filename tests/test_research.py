@@ -89,7 +89,9 @@ def test_cross_source_plan_search_thread_read_and_stable_citations(tmp_path):
 
 
 @pytest.mark.parametrize("name,args", [("search_campus_posts", '{"query":"江湾"}'),
-                                      ("read_campus_thread", '{"hole_id":12}')])
+                                      ("read_campus_thread", '{"hole_id":12}'),
+                                      ("search_course_reviews", '{"query":"合成课"}'),
+                                      ("read_course_reviews", '{"group_id":12}')])
 def test_web_only_forbids_campus_even_if_model_requests_it(tmp_path, name, args):
     n = 0
     def handler(request):
@@ -190,7 +192,7 @@ def test_campus_page_budget_does_not_block_remaining_web_budget(tmp_path):
         assert events[-1]["tool_calls"] == 2
         assert events[-1]["metrics"]["blocked_tool_calls"] == 1
         assert events[-1]["metrics"]["budget_reasons"] == ["campus_page_budget_exhausted"]
-        assert events[-1]["message"]["warnings"] == ["本轮已用完 1 页树洞检索额度，尚未覆盖的讨论未继续读取。"]
+        assert events[-1]["message"]["warnings"] == ["本轮已用完 1 页校园检索额度，尚未覆盖的讨论未继续读取。"]
 
 
 def test_remaining_campus_budget_reaches_draft_and_review(tmp_path):

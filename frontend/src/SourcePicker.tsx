@@ -14,12 +14,12 @@ export function SourcePicker({ value, campusReady, disabled, onChange }: Props) 
   const initialIndex = useRef(0);
   const id = useId();
   const options = [
-    { value: 'auto' as const, label: '自动选择', description: campusReady ? '当前可使用网页与树洞' : '当前使用网页，登录后可用树洞', icon: SlidersHorizontal },
+    { value: 'auto' as const, label: '自动选择', description: campusReady ? '当前可使用网页、树洞与蛋壳课评' : '当前使用网页，登录后可查树洞与课评', icon: SlidersHorizontal },
     { value: 'web' as const, label: '仅网页', description: '查找公开信息与官方资料', icon: Globe },
-    { value: 'all' as const, label: '网页 + 树洞', description: campusReady ? '同时参考校内讨论与同学经验' : '登录树洞，补充同学的校园经验', icon: MessagesSquare },
+    { value: 'all' as const, label: '网页 + 树洞 + 课评', description: campusReady ? '同时参考校内讨论与同学经验' : '登录树洞，补充同学的校园经验', icon: MessagesSquare },
   ];
   const selected = options.find(option => option.value === value)!;
-  const label = value === 'auto' ? `自动（${campusReady ? '网页 + 树洞' : '仅网页'}）` : selected.label;
+  const label = value === 'auto' ? `自动（${campusReady ? '网页 + 树洞 + 课评' : '仅网页'}）` : selected.label;
   const Icon = selected.icon;
   const visible = open && !disabled;
 

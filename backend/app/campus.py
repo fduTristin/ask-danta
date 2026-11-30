@@ -16,6 +16,9 @@ AUTH_BASE = "https://auth.fduhole.com/api"
 FORUM_BASE = "https://forum.fduhole.com/api"
 
 
+DANKE_BASE = "https://danke.fduhole.com/api"
+
+
 class CampusPageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
     offset: int = Field(default=0, ge=0, le=2_147_483_647)
@@ -163,6 +166,10 @@ class CampusService:
             method == "GET" and (url in (FORUM_BASE + "/floors/search", FORUM_BASE + "/tags", FORUM_BASE + "/holes") or
             re.fullmatch(re.escape(FORUM_BASE) + r"/floors/[1-9][0-9]*", url) or
             re.fullmatch(re.escape(FORUM_BASE) + r"/holes/[1-9][0-9]*(?:/floors|/summary)?", url)))
+        if method == "GET":
+            allowed = allowed or re.fullmatch(re.escape(DANKE_BASE) + r"/(?:v3/course_groups/(?:search|[1-9][0-9]*)|reviews/random)", url)
+        elif method == "POST":
+            allowed = allowed or re.fullmatch(re.escape(DANKE_BASE) + r"/courses/[1-9][0-9]*/reviews", url)
         if not allowed:
             raise CampusError("campus_endpoint_forbidden", "不允许请求此树洞接口。", 400)
         # Auth POSTs are not retried: refresh may rotate tokens on the server.
@@ -219,11 +226,14 @@ class CampusService:
             self._invalid_access = None
 
     async def _get(self, path: str, params: dict | None = None) -> httpx.Response:
+        return await self.authenticated("GET", FORUM_BASE + path, params=params)
+
+    async def authenticated(self, method: str, url: str, **kwargs) -> httpx.Response:
         tokens = self.store.load()
         access = tokens.access.get_secret_value()
         if self._invalid_access == access:
             raise CampusError("campus_auth_failed", "树洞认证已失效，请重新运行本项目登录脚本。", 401)
-        response = await self._request("GET", FORUM_BASE + path, params=params,
+        response = await self._request(method, url, **kwargs,
                                        headers={"Authorization": f"Bearer {access}"})
         if response.status_code == 401:
             async with self._refresh_lock:
@@ -241,7 +251,7 @@ class CampusService:
                     tokens = self._parse(refreshed, Tokens)
                     self.store.save(tokens)
             access = tokens.access.get_secret_value()
-            response = await self._request("GET", FORUM_BASE + path, params=params,
+            response = await self._request(method, url, **kwargs,
                                            headers={"Authorization": f"Bearer {access}"})
             if response.status_code == 401:
                 self._invalid_access = access

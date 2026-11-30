@@ -120,6 +120,10 @@ function SourceList({ sources, selected }: { sources: Source[]; selected?: strin
   }
   return groups.map(items => {
     const first = items[0];
+    if (first.review_id != null) return <section key={first.id} className={`source-card ${selected === first.id ? 'selected' : ''}`} data-source={first.id} tabIndex={-1}>
+      <div className="source-kind">{first.id} · 蛋壳课评 #{first.review_id}{first.overall != null && ` · 总评 ${first.overall}/5`}</div>
+      <strong>{first.title}</strong><p>{first.snippet}</p>{first.truncated && <small>内容已截断</small>}
+    </section>;
     if (first.source !== 'campus') return <SourceCard key={first.id} source={first} selected={selected === first.id} />;
     return <section className="campus-thread" key={first.id}>
       <header className="campus-thread-head"><MessagesSquare size={16} aria-hidden="true" />

@@ -37,7 +37,7 @@ try {
   await ready('http://127.0.0.1:5178/');
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, recordVideo: { dir: output, size: { width: 1920, height: 1080 } }, deviceScaleFactor: 1 });
-  await context.addInitScript(() => { try { localStorage.setItem('danta-campus-consent', '1'); } catch {} });
+  await context.addInitScript(() => { try { localStorage.setItem('danta-campus-consent-v2', '1'); } catch {} });
   const seed = await context.request.post('http://127.0.0.1:8008/api/sessions');
   const seedId = (await seed.json()).session_id;
   await context.request.patch(`http://127.0.0.1:8008/api/sessions/${seedId}`, { data: { title: '我的校园待办' } });
@@ -78,7 +78,7 @@ try {
   await mark('提问');
   await click(app.getByRole('button', { name: /^搜索范围：/ }));
   await sleep(1000);
-  await click(app.getByRole('menuitemradio', { name: '网页 + 树洞', exact: true }));
+  await click(app.getByRole('menuitemradio', { name: '网页 + 树洞 + 课评', exact: true }));
   const input = app.getByRole('textbox', { name: '你的问题或追问' });
   await click(input);
   await input.pressSequentially('刚到江湾校区，怎么安排第一周的学习和生活？', { delay: 65 });
