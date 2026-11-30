@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, MessageSquareQuote, ChevronRight, RefreshCw, Search } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { api, errorText } from './api';
 import './danke.css';
@@ -97,7 +97,7 @@ export function Danke({ ready, login }: { ready: boolean; login: () => void }) {
   const courses = group?.course_list || [];
   const visible = courses.filter(c => !filter || String(c.id) === filter);
   return <main className="danke-page"><div className="danke-scroll"><div className="danke-body">
-    <header><BookOpen size={22} /><h1>蛋壳课评</h1></header>
+    <header><MessageSquareQuote size={22} /><h1>蛋壳课评</h1></header>
     {!ready ? <section><h2>登录后浏览和发布课评</h2><button className="primary" onClick={login}>登录树洞账号</button></section>
     : group ? <>
       <button disabled={writing} onClick={() => { setGroup(undefined); setNotice(''); setError(''); }}><ArrowLeft size={16} />返回{list ? '搜索结果' : '随机课评'}</button>
@@ -112,7 +112,7 @@ export function Danke({ ready, login }: { ready: boolean; login: () => void }) {
       {!visible.some(c => c.review_list.length) && <p>当前开课记录暂无课评。</p>}
       {visible.flatMap(c => c.review_list.map(r => <ReviewCard key={r.id} course={c} review={r} />))}
     </> : <>
-      <form className="danke-search" onSubmit={e => { e.preventDefault(); search(query, 1); }}><Search size={18} /><input aria-label="搜索课程" placeholder="课程名、课程代码或教师" maxLength={160} value={query} onChange={e => setQuery(e.target.value)} /><button className="primary" disabled={busy}>搜索</button></form>
+      <form className="danke-search" onSubmit={e => { e.preventDefault(); search(query, 1); }}><input aria-label="搜索课程" placeholder="课程名、课程代码或教师" maxLength={160} value={query} onChange={e => setQuery(e.target.value)} /><button type="submit" aria-label="搜索" title="搜索" disabled={busy}><Search size={18} aria-hidden="true" /></button></form>
       {list ? <section><div className="danke-heading"><h2>搜索结果</h2><button onClick={() => { setQuery(''); setList(undefined); random(); }}>浏览随机课评</button></div>
         {!list.items.length && <p>没有找到课程，可更换关键词或返回上一页。</p>}
         {list.items.map(g => <button className="danke-row" key={g.id} disabled={busy} onClick={() => openGroup(g.id)}><span><strong>{g.name}</strong><small>{[g.department, g.code, g.review_count != null && `${g.review_count} 条课评`].filter(Boolean).join(' · ')}</small></span><ChevronRight size={16} /></button>)}

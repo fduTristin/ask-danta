@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, PanelLeft, Settings2, Square, SquarePen } from 'lucide-react';
+import { ArrowDown, ArrowUp, MessageSquareQuote, PanelLeft, Settings2, Square, SquarePen } from 'lucide-react';
 import HomeIcon from './icons/openai/Home';
 import CalendarIcon from './icons/openai/Calendar';
 import { Danke } from './Danke';
@@ -357,7 +357,7 @@ export function App() {
 
   return <div className={`app ${sidebar && !mobile && page === 'home' ? '' : 'sidebar-closed'}`}>
     {window.desktop && <div className="window-drag-region" aria-hidden="true" />}
-    <nav className="app-rail" aria-label="主导航" aria-hidden={mobile && sidebar && page === 'home' ? true : undefined} inert={mobile && sidebar && page === 'home'}><button aria-label="Home" aria-current={page === 'home' ? 'page' : undefined} onClick={() => setPage('home')}><HomeIcon aria-hidden="true" /><span className="nav-tooltip" role="tooltip">Home</span></button><button aria-label="日程" aria-current={page === 'schedule' ? 'page' : undefined} onClick={() => setPage('schedule')}><CalendarIcon aria-hidden="true" /><span className="nav-tooltip" role="tooltip">日程</span></button><button aria-label="蛋壳课评" aria-current={page === 'danke' ? 'page' : undefined} onClick={() => setPage('danke')}><BookOpen aria-hidden="true" /><span className="nav-tooltip" role="tooltip">蛋壳课评</span></button><button className="rail-settings" aria-label="设置" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); if (mobile) setSidebar(false); }}><Settings2 /><span className="nav-tooltip" role="tooltip">设置</span></button></nav>
+    <nav className="app-rail" aria-label="主导航" aria-hidden={mobile && sidebar && page === 'home' ? true : undefined} inert={mobile && sidebar && page === 'home'}><button aria-label="Home" aria-current={page === 'home' ? 'page' : undefined} onClick={() => setPage('home')}><HomeIcon aria-hidden="true" /><span className="nav-tooltip" role="tooltip">Home</span></button><button aria-label="日程" aria-current={page === 'schedule' ? 'page' : undefined} onClick={() => setPage('schedule')}><CalendarIcon aria-hidden="true" /><span className="nav-tooltip" role="tooltip">日程</span></button><button aria-label="蛋壳课评" aria-current={page === 'danke' ? 'page' : undefined} onClick={() => setPage('danke')}><MessageSquareQuote aria-hidden="true" /><span className="nav-tooltip" role="tooltip">蛋壳课评</span></button><button className="rail-settings" aria-label="设置" onClick={() => { setSettingsCategory('model'); setSettingsOpen(true); if (mobile) setSidebar(false); }}><Settings2 /><span className="nav-tooltip" role="tooltip">设置</span></button></nav>
     {!mobile && sidebar && page === 'home' && <aside className="sidebar">{sidebarContent}</aside>}
     {mobile && sidebar && page === 'home' && <Modal title="历史会话" drawer close={() => setSidebar(false)}>{sidebarContent}</Modal>}
     <main className="main" hidden={page !== 'home'}>
