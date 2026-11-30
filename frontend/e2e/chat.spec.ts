@@ -85,7 +85,7 @@ test('live execution steps update before the answer and survive refresh', async 
 
 test('desktop layout, cited Markdown, refresh, rename and deletion', async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
-  await expect(page).toHaveTitle('Ask Danta');
+  await expect(page).toHaveTitle('问问旦挞');
   for (const label of ['服务状态', '当前进度', '试一次网页搜索']) await expect(page.getByText(label, { exact: true })).toHaveCount(0);
   await page.screenshot({ path: '../.private/verification/stage6/desktop-empty.png' });
   await ask(page, '查合成来源');
@@ -249,7 +249,7 @@ test('history actions float without resizing rows and remain usable in the mobil
     await page.keyboard.press('Tab');
     await expect(menu).toHaveCount(0);
     await trigger.click();
-    await page.getByRole('heading', { name: 'Ask Danta', exact: true }).click();
+    await page.getByRole('heading', { name: '问问旦挞', exact: true }).click();
     await expect(menu).toHaveCount(0);
     await trigger.click();
     await page.locator('.history').evaluate(element => element.dispatchEvent(new Event('scroll')));

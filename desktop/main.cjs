@@ -93,7 +93,7 @@ async function start() {
 
 function fail(error) {
   if (quitting) return;
-  if (!smoke) dialog.showErrorBox('Ask Danta', error.message);
+  if (!smoke) dialog.showErrorBox('问问旦挞', error.message);
   else console.error(error.message);
   process.exitCode = 1;
   app.quit();

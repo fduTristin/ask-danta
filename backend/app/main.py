@@ -71,7 +71,7 @@ def create_app(settings: Settings | None = None, transport=None, *, settings_fil
                 app.state.store.close()
                 app.state.schedule.db.close()
 
-    app = FastAPI(title="Ask Danta", version="1.0.1", lifespan=lifespan)
+    app = FastAPI(title="问问旦挞", version="1.0.1", lifespan=lifespan)
 
     app.include_router(danke_router)
 

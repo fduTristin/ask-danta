@@ -25,7 +25,7 @@ def main():
 
     run('-ss', manifest['trim_start'], '-i', manifest['raw'], '-t', manifest['duration'],
         '-an', '-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20',
-        '-movflags', '+faststart', '-metadata', 'title=Ask Danta - Product Demo',
+        '-movflags', '+faststart', '-metadata', 'title=问问旦挞 - Product Demo',
         '-metadata', 'comment=Synthetic demonstration data; staged response timings; no personal records.', video)
     chapters = manifest['chapters']
     starts = [0, chapters[1]['seconds'] + 1, chapters[3]['seconds'] + .4, manifest['duration'] - 2.2]

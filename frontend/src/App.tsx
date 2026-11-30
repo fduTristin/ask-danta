@@ -347,7 +347,7 @@ export function App() {
   }
   function beginAction(kind: 'rename' | 'delete', target: Summary) { setRename(target.title); setAction({ kind, target }); setMenu(undefined); if (mobile) setSidebar(false); }
   const sidebarContent = <>
-    <h1 className="shell-title">Ask Danta</h1>
+    <h1 className="shell-title">问问旦挞</h1>
     <button className="new-chat" onClick={() => navigate()} disabled={working || !ready}><SquarePen />新对话</button>
     <nav className="history" aria-label="历史会话"><p className="history-label">最近对话</p>{!list.length && <p className="history-empty">开始聊天后，对话会保存在这里。</p>}{list.map(item => <div className={`history-row ${session?.session_id === item.session_id ? 'selected' : ''}`} key={item.session_id}>
       <button className="history-title" aria-current={session?.session_id === item.session_id ? 'page' : undefined} title={item.title} onClick={() => navigate(item.session_id)} disabled={working}><span>{item.title}</span>{item.busy && <small aria-label="正在回答">…</small>}</button>
