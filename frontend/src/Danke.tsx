@@ -98,7 +98,7 @@ export function Danke({ ready, login }: { ready: boolean; login: () => void }) {
   const visible = courses.filter(c => !filter || String(c.id) === filter);
   return <>
     <aside className="sidebar danke-sidebar" aria-label="课程浏览">
-      <h1 className="sidebar-title">蛋壳课评</h1>
+      <h1 className="shell-title">蛋壳课评</h1>
       <form className="danke-search" role="search" onSubmit={e => { e.preventDefault(); if (!writing && ready) search(query, 1); }}>
         <input aria-label="搜索课程" placeholder="课程名、代码或教师" maxLength={160} disabled={!ready || writing} value={query} onChange={e => setQuery(e.target.value)} />
         <button type="submit" aria-label="搜索" title="搜索" disabled={!ready || writing || busy}><Search size={17} aria-hidden="true" /></button>

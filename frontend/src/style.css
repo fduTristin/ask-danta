@@ -36,7 +36,6 @@ label { display: block; }
 .app.sidebar-closed { grid-template-columns: minmax(0, 1fr); }
 .sidebar, .drawer { background: var(--sidebar); }
 .sidebar { display: flex; flex-direction: column; min-height: 0; padding: 22px 14px 16px; gap: 28px; }
-.sidebar-title { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 0; padding: 0 10px; letter-spacing: -.5px; white-space: nowrap; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; white-space: nowrap; }
 .brand img { width: 44px; height: 44px; object-fit: contain; }
 .brand strong { font-size: 20px; font-weight: 600; letter-spacing: -.6px; }

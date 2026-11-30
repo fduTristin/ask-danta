@@ -75,7 +75,6 @@
 }
 
 .danke-sidebar { gap: 14px; min-width: 0; }
-.danke-sidebar .sidebar-title { padding-inline: 4px; }
 .danke-results { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .danke-results h2 { margin: 2px 8px 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .danke-results p, .danke-placeholder { color: var(--muted); font-size: 14px; }

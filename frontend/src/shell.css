@@ -22,16 +22,30 @@
 :root:not(.desktop-window) .sidebar + main { border-radius: 0; }
 :root:not(.desktop-window) .drawer { background: var(--page-background); }
 
-.page-heading { flex: none; min-height: 72px; padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
-.page-heading h1 { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 0; letter-spacing: -.5px; }
+/* Shared title geometry is relative to the panel that owns the title. */
+.app, .drawer { --heading-inset: 24px; --heading-height: 72px; --title-line: 28px; }
+.shell-title {
+  margin: 0;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: var(--title-line);
+  letter-spacing: -.5px;
+  white-space: nowrap;
+}
+.sidebar { --sidebar-inset: 14px; padding-inline: var(--sidebar-inset); }
+.app > .sidebar { padding-top: calc((var(--heading-height) - var(--title-line)) / 2); }
+.sidebar > .shell-title { padding-inline-start: calc(var(--heading-inset) - var(--sidebar-inset)); }
+.page-heading { flex: none; min-height: var(--heading-height); padding: 0 var(--heading-inset); display: flex; align-items: center; gap: 24px; }
 @media (max-width: 760px) {
-  .page-heading { min-height: 60px; padding: 12px; gap: 8px; }
+  .app, .drawer { --heading-inset: 12px; --heading-height: 60px; }
+  .page-heading { gap: 8px; }
 }
 
 @media (max-width: 760px) {
   .app.danke-layout { grid-template-rows: auto minmax(0, 1fr); }
   .danke-layout > .app-rail { grid-row: span 2; }
-  .danke-layout > .danke-sidebar { max-height: 40dvh; padding: 12px; gap: 8px; }
+  .danke-layout > .danke-sidebar { max-height: 40dvh; --sidebar-inset: 12px; padding-bottom: 12px; gap: 8px; }
   .danke-layout > main { grid-column: 2; }
   :root:not(.desktop-window) .danke-layout > .sidebar { border-radius: var(--page-radius) 0 0 0; border-right: 0; border-bottom: 1px solid var(--shell-divider); }
   :root:not(.desktop-window) .danke-layout > .sidebar + main { border-radius: 0 0 0 var(--page-radius); }

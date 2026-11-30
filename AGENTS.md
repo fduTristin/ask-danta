@@ -38,6 +38,13 @@ Use Python 3.11+, uv, and Node.js 22.12+ with npm. Run from the repository root:
 - Course reviews use the wide sidebar for the page title, search, and course results. Show the selected course in the adjacent main surface. On narrow screens, stack the search and results above the detail pane.
 - Verify Home with the sidebar expanded and collapsed, Schedule, and narrow Web layouts after shell changes. Update this specification when the user changes the visual standard.
 
+### Top-Level Page Titles
+
+- Home (Ask Danta), Schedule, and Course Reviews use an `h1.shell-title`. Every future top-level page must reuse this class from `frontend/src/shell.css`. Keep the title in its owning wide sidebar or in the main panel’s `.page-heading` when there is no wide sidebar. Home keeps its title in the history sidebar or drawer when opened.
+- Inherit the application font family. Use 20px type, weight 600, 28px line height, and -0.5px letter spacing. Set these once on the shared class. Page-specific styles must not override title typography, margin, inset, or visibility.
+- At regular widths, place the title 24px from its panel’s leading edge and center its line box in the first 72px of panel height (22px from the top). At widths up to 760px use a 12px inset and 60px title band (16px from the top). The desktop window title bar sits above this measurement. The mobile history drawer keeps its own dialog controls.
+- When adding a page or changing the shell, compare computed typography and panel-relative title coordinates across Home, Schedule, and Course Reviews in Web and desktop. Check a narrow viewport and verify toolbar controls still fit. Chat welcome text, dialog titles, and course detail headings have separate roles.
+
 ### Implementation and Release
 
 - Maintain feature parity between the Web app and the desktop app. Every new feature, behavior change, and bug fix must work in both entry points and be validated in both. Platform-specific integrations must have an equivalent implementation on the other platform; never disable a feature in Web merely because the desktop implementation uses Electron. This includes academic login and schedule synchronization. Any intentional platform limitation requires an explicit user instruction and must be documented.
