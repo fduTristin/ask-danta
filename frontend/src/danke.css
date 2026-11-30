@@ -31,7 +31,8 @@
 
 .danke-search {
   gap: 4px;
-  padding: 3px 4px 3px 16px;
+  flex: none;
+  padding: 0 2px 0 10px;
   background: #f6f8fb;
   border: 1px solid #dce3eb;
   border-radius: 14px;
@@ -44,6 +45,9 @@
 .danke-search input {
   flex: 1;
   height: 38px;
+  margin: 0;
+  min-width: 0;
+  line-height: 20px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -52,6 +56,9 @@
 }
 .danke-search input::placeholder { color: #677889; }
 .danke-search button {
+  flex: none;
+  display: grid;
+  place-items: center;
   width: 38px;
   height: 38px;
   padding: 0;
@@ -66,3 +73,17 @@
 @media (max-width: 760px) {
   .danke-search button { width: 44px; height: 44px; }
 }
+
+.danke-sidebar { gap: 14px; min-width: 0; }
+.danke-sidebar .sidebar-title { padding-inline: 4px; }
+.danke-results { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.danke-results h2 { margin: 2px 8px 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.danke-results p, .danke-placeholder { color: var(--muted); font-size: 14px; }
+.danke-placeholder { margin-top: 28px; }
+.danke-result, .danke-discover { width: 100%; text-align: left; border-radius: 8px; padding: 10px 8px; }
+.danke-discover, .danke-pager { display: flex; align-items: center; gap: 8px; }
+.danke-result { display: grid; justify-content: stretch; gap: 4px; overflow-wrap: anywhere; }
+.danke-discover { justify-content: flex-start; margin-top: 8px; }
+.danke-result small { color: var(--muted); font-size: 12px; }
+.danke-result[aria-current="true"] { background: var(--rail-active); color: var(--blue); }
+.danke-pager { justify-content: space-between; margin-top: 12px; }

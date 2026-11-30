@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ChevronRight, RefreshCw, Search } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { api, errorText } from './api';
 import './danke.css';
@@ -88,20 +88,39 @@ export function Danke({ ready, login }: { ready: boolean; login: () => void }) {
     return () => { seq.current++; };
   }, [ready]);
   function search(q: string, page: number) {
-    if (!q.trim()) { setList(undefined); random(); return; }
-    void load<{ items: Group[] }>(`/api/danke/groups?query=${encodeURIComponent(q.trim())}&page=${page}`, data => setList({ ...data, query: q.trim(), page }));
+    if (!q.trim()) { setGroup(undefined); setList(undefined); random(); return; }
+    void load<{ items: Group[] }>(`/api/danke/groups?query=${encodeURIComponent(q.trim())}&page=${page}`, data => { setList({ ...data, query: q.trim(), page }); setGroup(undefined); });
   }
   function openGroup(id: number) {
     void load<Detail>(`/api/danke/groups/${id}`, data => { setGroup(data); setFilter(''); setWriting(false); });
   }
   const courses = group?.course_list || [];
   const visible = courses.filter(c => !filter || String(c.id) === filter);
-  return <main className="danke-page" aria-labelledby="danke-title">
-    <header className="page-heading"><h1 id="danke-title">蛋壳课评</h1></header>
-    <div className="danke-scroll"><div className="danke-body">
-    {!ready ? <section><h2>登录后浏览和发布课评</h2><button className="primary" onClick={login}>登录树洞账号</button></section>
-    : group ? <>
-      <button disabled={writing} onClick={() => { setGroup(undefined); setNotice(''); setError(''); }}><ArrowLeft size={16} />返回{list ? '搜索结果' : '随机课评'}</button>
+  return <>
+    <aside className="sidebar danke-sidebar" aria-label="课程浏览">
+      <h1 className="sidebar-title">蛋壳课评</h1>
+      <form className="danke-search" role="search" onSubmit={e => { e.preventDefault(); if (!writing && ready) search(query, 1); }}>
+        <input aria-label="搜索课程" placeholder="课程名、代码或教师" maxLength={160} disabled={!ready || writing} value={query} onChange={e => setQuery(e.target.value)} />
+        <button type="submit" aria-label="搜索" title="搜索" disabled={!ready || writing || busy}><Search size={17} aria-hidden="true" /></button>
+      </form>
+      <div className="danke-results">
+        {list && <>
+          <h2>搜索结果</h2>
+          {!list.items.length && <p>没有找到课程，可更换关键词。</p>}
+          {list.items.map(g => <button className="danke-result" key={g.id} aria-current={group?.id === g.id ? 'true' : undefined} disabled={busy || writing} onClick={() => openGroup(g.id)}>
+            <strong>{g.name}</strong><small>{[g.department, g.code, g.review_count != null && `${g.review_count} 条课评`].filter(Boolean).join(' · ')}</small>
+          </button>)}
+          {(list.page > 1 || list.items.length >= 12) && <div className="danke-pager"><button disabled={busy || writing || list.page === 1} onClick={() => search(list.query, list.page - 1)}>上一页</button><small>第 {list.page} 页</small><button disabled={busy || writing || list.items.length < 12} onClick={() => search(list.query, list.page + 1)}>下一页</button></div>}
+        </>}
+        {ready && <button className="danke-discover" disabled={busy || writing} onClick={() => { setList(undefined); setGroup(undefined); setQuery(''); random(); }}><RefreshCw size={15} />随机课评</button>}
+        {busy && <p role="status">正在读取…</p>}
+        {error && <div role="alert">{error} <button onClick={login}>账号设置</button></div>}
+      </div>
+    </aside>
+    <main className="danke-page" aria-label="课评详情">
+      <div className="danke-scroll" key={group?.id ?? 'discovery'}><div className="danke-body">
+      {!ready ? <section><h2>登录后浏览和发布课评</h2><button className="primary" onClick={login}>登录树洞账号</button></section>
+      : group ? <>
       <section><small>{[group.department, group.code].filter(Boolean).join(' · ')}</small><h2>{group.name}</h2>
         {writing ? <Editor courses={courses} initial={filter} cancel={() => setWriting(false)} saved={(courseId, review) => {
           setGroup({ ...group, course_list: courses.map(c => c.id === courseId ? { ...c, review_list: [review, ...c.review_list] } : c) });
@@ -112,17 +131,11 @@ export function Danke({ ready, login }: { ready: boolean; login: () => void }) {
       {notice && <p role="status">{notice}</p>}
       {!visible.some(c => c.review_list.length) && <p>当前开课记录暂无课评。</p>}
       {visible.flatMap(c => c.review_list.map(r => <ReviewCard key={r.id} course={c} review={r} />))}
-    </> : <>
-      <form className="danke-search" onSubmit={e => { e.preventDefault(); search(query, 1); }}><input aria-label="搜索课程" placeholder="课程名、课程代码或教师" maxLength={160} value={query} onChange={e => setQuery(e.target.value)} /><button type="submit" aria-label="搜索" title="搜索" disabled={busy}><Search size={18} aria-hidden="true" /></button></form>
-      {list ? <section><div className="danke-heading"><h2>搜索结果</h2><button onClick={() => { setQuery(''); setList(undefined); random(); }}>浏览随机课评</button></div>
-        {!list.items.length && <p>没有找到课程，可更换关键词或返回上一页。</p>}
-        {list.items.map(g => <button className="danke-row" key={g.id} disabled={busy} onClick={() => openGroup(g.id)}><span><strong>{g.name}</strong><small>{[g.department, g.code, g.review_count != null && `${g.review_count} 条课评`].filter(Boolean).join(' · ')}</small></span><ChevronRight size={16} /></button>)}
-        <div className="danke-actions"><button disabled={busy || list.page === 1} onClick={() => search(list.query, list.page - 1)}>上一页</button><small>第 {list.page} 页</small><button disabled={busy || list.items.length < 12} onClick={() => search(list.query, list.page + 1)}>下一页</button></div>
-      </section> : <section><div className="danke-heading"><h2>随机课评</h2><button disabled={busy} onClick={random}><RefreshCw size={15} />换一条</button></div>
+      </> : list ? <p className="danke-placeholder">{list.items.length ? '选择课程，查看教师、学期和课评。' : '暂无课程详情'}</p>
+      : <section><div className="danke-heading"><h2>随机课评</h2><button disabled={busy} onClick={random}><RefreshCw size={15} />换一条</button></div>
         {pick && <><button className="danke-row" disabled={busy} onClick={() => openGroup(pick.group_id)}><strong>{pick.course.name || '查看课程'}</strong><ChevronRight size={16} /></button><ReviewCard course={pick.course} review={pick} /></>}
       </section>}
-    </>}
-    {busy && <p role="status">正在读取蛋壳…</p>}
-    {error && <div role="alert">{error} <button onClick={login}>账号设置</button></div>}
-  </div></div></main>;
+      </div></div>
+    </main>
+  </>;
 }

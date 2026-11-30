@@ -27,3 +27,12 @@
 @media (max-width: 760px) {
   .page-heading { min-height: 60px; padding: 12px; gap: 8px; }
 }
+
+@media (max-width: 760px) {
+  .app.danke-layout { grid-template-rows: auto minmax(0, 1fr); }
+  .danke-layout > .app-rail { grid-row: span 2; }
+  .danke-layout > .danke-sidebar { max-height: 40dvh; padding: 12px; gap: 8px; }
+  .danke-layout > main { grid-column: 2; }
+  :root:not(.desktop-window) .danke-layout > .sidebar { border-radius: var(--page-radius) 0 0 0; border-right: 0; border-bottom: 1px solid var(--shell-divider); }
+  :root:not(.desktop-window) .danke-layout > .sidebar + main { border-radius: 0 0 0 var(--page-radius); }
+}

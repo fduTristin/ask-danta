@@ -1,6 +1,6 @@
 # OpenAI navigation icons
 
-Home.tsx and Calendar.tsx are unchanged icons from OpenAI Apps SDK UI, revision `0f00143c7a639906f1621fe58e1b6be7b5bea46d`.
+Home.tsx, Calendar.tsx and NotebookPencil.tsx are unchanged icons from OpenAI Apps SDK UI, revision `0f00143c7a639906f1621fe58e1b6be7b5bea46d`.
 
 Source: https://github.com/openai/apps-sdk-ui/tree/0f00143c7a639906f1621fe58e1b6be7b5bea46d/src/components/Icon/svg
 
