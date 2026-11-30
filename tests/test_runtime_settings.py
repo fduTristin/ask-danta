@@ -39,7 +39,7 @@ def test_settings_are_write_only_persistent_and_take_effect(tmp_path):
         assert json.loads(calls[-1].content)['max_tokens'] == 800
         assert client.patch('/api/settings', json={'model_name': 'another-model'}).json()['model_api_key_configured']
     assert json.loads(path.read_text())['model_api_key'] == 'new-secret'
-    assert json.loads(path.read_text())['search_api_key'] == 'search-secret'
+    assert 'search_api_key' not in json.loads(path.read_text())
     with TestClient(create_app(config(tmp_path), settings_file=path)) as client:
         assert client.get('/api/health').json()['model']['name'] == 'another-model'
         assert client.patch('/api/settings', json={'model_api_key': ''}).json()['model_api_key_configured'] is False
@@ -50,16 +50,26 @@ def test_settings_are_write_only_persistent_and_take_effect(tmp_path):
 
 def test_restart_uses_saved_settings_even_with_conflicting_environment(tmp_path, monkeypatch):
     path = tmp_path / 'settings.json'
-    monkeypatch.setenv('MODEL_API_KEY', 'must-never-be-used')
+    monkeypatch.setenv('MODEL_API_KEY', 'environment-model-key')
+    monkeypatch.setenv('SEARCH_API_KEY', 'environment-search-key')
     monkeypatch.setenv('SEARCH_PROVIDER', 'invalid-old-value')
     base = Settings(_env_file=None, campus_auth_file=tmp_path / 'no-auth')
     with TestClient(create_app(base, settings_file=path)) as client:
-        assert not client.get('/api/settings').json()['model_api_key_configured']
+        initial = client.get('/api/settings')
+        assert initial.json()['model_api_key_configured'] and initial.json()['search_api_key_configured']
+        assert 'environment-model-key' not in initial.text and 'environment-search-key' not in initial.text
+        client.patch('/api/settings', json={'model_name': 'environment-test'}).raise_for_status()
+        assert not {'model_api_key', 'search_api_key'}.intersection(json.loads(path.read_text()))
         result = client.patch('/api/settings', json={'model_api_key': 'saved-key', 'model_name': 'saved-model',
                                                     'model_max_tokens': 1024, 'request_budget_seconds': 90})
         assert result.status_code == 200
         expected = result.json()
+    monkeypatch.setenv('SEARCH_API_KEY', 'rotated-search-key')
+    base = Settings(campus_auth_file=tmp_path / 'no-auth')
     with TestClient(create_app(base, settings_file=path)) as client:
+        effective = client.app.state.agent.settings
+        assert effective.model_api_key.get_secret_value() == 'saved-key'
+        assert effective.search_api_key.get_secret_value() == 'rotated-search-key'
         assert client.get('/api/settings').json() == expected
         client.patch('/api/settings', json={'model_api_key': ''})
     with TestClient(create_app(base, settings_file=path)) as client:

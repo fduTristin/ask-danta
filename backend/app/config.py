@@ -17,11 +17,10 @@ class Settings(BaseSettings):
 
     @classmethod
     def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
-        # User settings come exclusively from RuntimeSettingsStore. Only process
-        # deployment variables are supported; legacy .env files are never read.
-        def deployment_environment():
-            return {name: os.environ[name.upper()] for name in DEPLOYMENT_FIELDS if name.upper() in os.environ}
-        return init_settings, deployment_environment
+        def process_environment():
+            fields = (*DEPLOYMENT_FIELDS, "model_api_key", "search_api_key")
+            return {name: os.environ[name.upper()] for name in fields if name.upper() in os.environ}
+        return init_settings, process_environment
 
     model_base_url: HttpUrl = "https://api.deepseek.com"
     model_name: str = Field(default="deepseek-flash", min_length=1, max_length=200)

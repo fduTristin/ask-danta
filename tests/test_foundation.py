@@ -129,7 +129,7 @@ def test_network_failures(exception, code):
         assert "test-secret" not in response.text
 
 
-def test_user_settings_ignore_env_and_deployment_variables_remain_supported(tmp_path, monkeypatch):
+def test_environment_supplies_api_keys_and_deployment_fields_only(tmp_path, monkeypatch):
     dotenv = tmp_path / ".env"
     dotenv.write_text("MODEL_NAME=file-model\nMODEL_API_KEY=file-secret\n", encoding="utf-8")
     monkeypatch.setenv("MODEL_NAME", "environment-model")
@@ -138,7 +138,7 @@ def test_user_settings_ignore_env_and_deployment_variables_remain_supported(tmp_
     monkeypatch.setenv("BACKEND_PORT", "8100")
     settings = Settings(_env_file=dotenv)
     assert settings.model_name == "deepseek-flash"
-    assert not settings.model_api_key.get_secret_value()
+    assert settings.model_api_key.get_secret_value() == "environment-secret"
     assert settings.model_max_tokens == 16384
     assert settings.model_timeout_seconds == 120
     assert settings.request_budget_seconds == 300

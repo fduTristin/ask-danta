@@ -2,7 +2,7 @@
 
 ## 用户设置
 
-模型、搜索与回答参数只读取 `.private/settings.json`；首次启动使用以下默认值，API Key 为空。设置页保存后立即生效并持久化，重启后恢复。应用不读取 `.env`，也不从同名环境变量加载用户设置。
+设置页将用户配置保存到 `.private/settings.json`，保存后立即生效。模型与搜索密钥各自优先使用文件中的值，包括空字符串。文件中缺少对应字段时，使用进程环境变量，再使用下表默认值。应用不读取 `.env`。
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -28,10 +28,12 @@
 
 ## 部署环境变量
 
-仅以下启动参数读取系统环境变量，修改后重启。用户设置不受这些变量影响。
+以下变量在进程启动时读取。修改环境变量后需重启应用。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
+| `MODEL_API_KEY` | 空 | 未保存本地模型密钥时使用 |
+| `SEARCH_API_KEY` | 空 | 未保存本地搜索密钥时使用，选择 Tavily 后用于真实网页搜索 |
 | `CAMPUS_AUTH_FILE` | `.private/campus-tokens.json` | 本项目独立登录保存的 token 对；健康检查读取并校验本地结构，不请求远端，也不返回凭据内容 |
 | `SESSION_DB_FILE` | `.private/history/chat.sqlite3` | 本机聊天记录；使用独立私有目录，数据库与事务文件不进入提交包 |
 | `BACKEND_PORT` | `8000` | 后端端口，1024–65535 |
@@ -49,7 +51,7 @@ uv run --frozen python scripts/migrate_settings.py
 
 ## 健康检查与网页搜索
 
-`GET /api/settings` 返回可编辑配置及 `model_api_key_configured`／`search_api_key_configured`，不返回密钥。`PATCH /api/settings` 只更新请求中出现的字段；省略密钥表示保留，空字符串表示清除。支持上述模型、搜索、答案核对与预算参数，不支持修改端口或文件路径。响应禁止缓存，参数错误不会回显输入；写入失败保持旧配置，有会话正在回答时返回 `409`。设置以当前用户可访问的权限原子写入本机私有文件，不能用于多用户远程部署。
+`GET /api/settings` 返回可编辑配置及 `model_api_key_configured`／`search_api_key_configured`，不返回密钥。`PATCH /api/settings` 只更新请求中出现的字段；省略密钥表示保留，空字符串表示清除。旧版本保存的空字符串也视为本地覆盖。如需重新使用环境变量，退出应用，在对应数据目录的 `.private/settings.json` 中删除该密钥字段，再重启。支持上述模型、搜索、答案核对与预算参数，不支持修改端口或文件路径。响应禁止缓存，参数错误不会回显输入；写入失败保持旧配置，有会话正在回答时返回 `409`。设置以当前用户可访问的权限原子写入本机私有文件，不能用于多用户远程部署。
 
 `GET /api/health` 返回 `stage=6`、运行状态、非敏感配置状态和预算。`status=ok` 只代表本地后端存活；`model.chat_enabled` 表示已配置可发起对话。`model.available` 与 `campus.available` 保持 `false`（健康检查不验证远端可用性）；`campus.credentials_present` 仅表示文件存在；`auth_state` 为 `missing/invalid/expired/configured`，`tools_enabled` 代表本地凭据可用于尝试调用，不保证远端仍有效。`skills` 列出已加载的 `ask-danta-research`。
 

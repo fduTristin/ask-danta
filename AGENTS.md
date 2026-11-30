@@ -143,4 +143,4 @@ Write PR descriptions for reviewers who did not participate in development, expl
 
 ## Security & Configuration
 
-Keep secrets in ignored `.private/` files. User settings are stored in `.private/settings.json`; the application must not read or generate `.env`. Only deployment ports and storage paths use process environment variables. Never expose credentials in frontend responses, logs, or screenshots. Preserve loopback defaults, explicit mock labeling, and sanitized errors. Live failures must not silently return mock results. Do not introduce Rust or `danta-cli` as runtime dependencies.
+Keep secrets in ignored `.private/` files. User settings are stored in `.private/settings.json`; the application must not read or generate `.env`. Deployment ports, storage paths, and unsaved model and search API keys can use process environment variables. Preserve saved key overrides, including explicit clears. Never expose credentials in frontend responses, logs, or screenshots. Preserve loopback defaults, explicit mock labeling, and sanitized errors. Live failures must not silently return mock results. Do not introduce Rust or `danta-cli` as runtime dependencies.

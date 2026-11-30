@@ -61,9 +61,11 @@ class RuntimeSettingsStore:
 
     def save(self, changes: dict) -> Settings:
         settings = self.merge(changes)
-        # Persist the entire effective user configuration, including blank keys.
-        payload = settings.model_dump(mode="json", include=set(FIELDS))
-        for name in SECRETS:
+        # Only explicitly saved keys belong on disk, including intentional clears.
+        saved_keys = SECRETS.intersection(self.saved.keys() | changes.keys())
+        persisted = (set(FIELDS) - SECRETS) | saved_keys
+        payload = settings.model_dump(mode="json", include=persisted)
+        for name in saved_keys:
             payload[name] = getattr(settings, name).get_secret_value()
         temporary = None
         try:
@@ -87,7 +89,7 @@ class RuntimeSettingsStore:
                     temporary.unlink(missing_ok=True)
                 except OSError:
                     pass
-        self.saved = settings.model_dump(include=set(FIELDS))
+        self.saved = settings.model_dump(include=persisted)
         return settings
 
 
