@@ -1,9 +1,9 @@
-.danke-scroll { height: 100%; overflow: auto; }
-.danke-body { max-width: 840px; margin: auto; padding: 36px clamp(18px, 4vw, 56px) 64px; overflow-wrap: anywhere; }
-.desktop-window .danke-body { padding-top: 50px; }
-.danke-body > header, .danke-actions, .danke-heading, .danke-search, .danke-body button { display: flex; align-items: center; gap: 10px; }
-.danke-body > header { color: #00529b; margin-bottom: 28px; }
-.danke-body h1 { font-size: 25px; margin: 0; color: #192b3a; }
+.danke-page { display: flex; flex-direction: column; }
+.danke-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.danke-body { padding: 0 24px 48px; overflow-wrap: anywhere; }
+.danke-review .markdown { max-width: 80ch; }
+@media (max-width: 760px) { .danke-body { padding-inline: 12px; } }
+.danke-actions, .danke-heading, .danke-search, .danke-body button { display: flex; align-items: center; gap: 10px; }
 .danke-body h2 { font-size: 20px; margin: 8px 0 15px; }
 .danke-body h3 { font-size: 17px; margin: 6px 0 12px; }
 .danke-body small, .danke-review dt { color: #637384; }

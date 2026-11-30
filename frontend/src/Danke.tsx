@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, MessageSquareQuote, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, ChevronRight, RefreshCw, Search } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { api, errorText } from './api';
 import './danke.css';
@@ -96,8 +96,9 @@ export function Danke({ ready, login }: { ready: boolean; login: () => void }) {
   }
   const courses = group?.course_list || [];
   const visible = courses.filter(c => !filter || String(c.id) === filter);
-  return <main className="danke-page"><div className="danke-scroll"><div className="danke-body">
-    <header><MessageSquareQuote size={22} /><h1>蛋壳课评</h1></header>
+  return <main className="danke-page" aria-labelledby="danke-title">
+    <header className="page-heading"><h1 id="danke-title">蛋壳课评</h1></header>
+    <div className="danke-scroll"><div className="danke-body">
     {!ready ? <section><h2>登录后浏览和发布课评</h2><button className="primary" onClick={login}>登录树洞账号</button></section>
     : group ? <>
       <button disabled={writing} onClick={() => { setGroup(undefined); setNotice(''); setError(''); }}><ArrowLeft size={16} />返回{list ? '搜索结果' : '随机课评'}</button>

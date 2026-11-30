@@ -21,3 +21,9 @@
 }
 :root:not(.desktop-window) .sidebar + main { border-radius: 0; }
 :root:not(.desktop-window) .drawer { background: var(--page-background); }
+
+.page-heading { flex: none; min-height: 72px; padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
+.page-heading h1 { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 0; letter-spacing: -.5px; }
+@media (max-width: 760px) {
+  .page-heading { min-height: 60px; padding: 12px; gap: 8px; }
+}

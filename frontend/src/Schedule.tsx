@@ -74,7 +74,7 @@ export function Schedule({ revision }: { revision: number }) {
     finally { setWorking(false); }
   }
   return <main className="schedule-page" aria-label="日程表">
-    <header className="schedule-heading">
+    <header className="page-heading schedule-heading">
       <h1>日程</h1>
       <div className="schedule-date-nav"><button aria-label="上一周" title="上一周" onClick={() => setAnchor(addDays(anchor, -7))}><ChevronLeft /></button>{weekNumber !== null && <span className="schedule-week-label" aria-label="当前教学周">{weekNumber > 0 ? `第 ${weekNumber} 周` : '学期前'}</span>}<button aria-label="下一周" title="下一周" onClick={() => setAnchor(addDays(anchor, 7))}><ChevronRight /></button></div>
       <div className="schedule-actions">

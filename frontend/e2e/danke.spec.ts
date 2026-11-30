@@ -23,6 +23,17 @@ test('browse reviews, choose an offering and publish from a narrow viewport', as
   await page.goto('/');
   await page.getByRole('button', { name: '蛋壳课评', exact: true }).click();
   await expect(page.getByText('合成课评')).toBeVisible();
+  const surface = page.locator('.app > main.danke-page');
+  await expect(surface).toHaveCSS('border-top-left-radius', '12px');
+  await expect(page.locator('.app-rail')).toHaveCSS('width', '52px');
+  await expect(surface.locator('.page-heading')).toHaveCSS('min-height', '60px');
+  await page.setViewportSize({ width: 1152, height: 800 });
+  await expect(page.locator('.app-rail')).toHaveCSS('width', '64px');
+  await expect(surface.locator('.page-heading')).toHaveCSS('min-height', '72px');
+  await page.getByLabel('搜索课程').focus();
+  await expect(page.getByLabel('搜索课程')).toHaveCSS('outline-style', 'none');
+  await page.screenshot({ path: '../.private/verification/danke-full-window.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel('搜索课程').fill('测试课程');
   await page.getByRole('button', { name: '搜索', exact: true }).click();
   await page.getByRole('button', { name: /测试课程.*TEST/ }).click();

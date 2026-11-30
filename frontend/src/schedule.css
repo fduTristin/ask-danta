@@ -13,8 +13,6 @@
 .window-drag-region { position: fixed; top: 0; left: 0; right: 0; height: 32px; background: var(--sidebar); -webkit-app-region: drag; }
 .app-rail .rail-settings { margin-top: auto; }
 .schedule-page { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; }
-.schedule-heading { min-height: 72px; padding: 16px 24px; display: flex; align-items: center; gap: 24px; }
-.schedule-heading h1 { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 0; letter-spacing: -.5px; }
 .schedule-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .schedule-actions > button { width: 36px; height: 36px; padding: 8px; border-radius: 8px; }
 .schedule-actions svg, .schedule-date-nav svg { width: 18px; height: 18px; }
@@ -79,7 +77,6 @@
   .app, .app.sidebar-closed { grid-template-columns: 52px minmax(0, 1fr); }
   .app-rail { padding: 16px 4px 10px; }
   .app-rail button { width: 44px; min-height: 44px; }
-  .schedule-heading { min-height: 60px; padding: 12px; gap: 8px; }
   .schedule-heading h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .schedule-actions { gap: 0; }
   .week-calendar { display: none; }
