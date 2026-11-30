@@ -86,3 +86,20 @@ def test_publish_does_not_retry_or_echo_upstream_failure(tmp_path):
         assert response.json()["error"]["code"] == "danke_upstream_error"
         assert "private upstream" not in response.text
         assert attempts == ["POST"]
+
+
+def test_vote_uses_authenticated_patch_and_projects_server_state(tmp_path):
+    calls = []
+    def upstream(request):
+        assert request.method == "PATCH"
+        assert str(request.url) == "https://danke.fduhole.com/api/reviews/81"
+        assert request.headers["authorization"] == "Bearer campus-test-access"
+        calls.append(json.loads(request.content))
+        return httpx.Response(200, json={**REVIEW, "vote": 1, "remark": 7})
+    with TestClient(create_app(config(tmp_path), httpx.MockTransport(upstream))) as client:
+        path = "/api/danke/reviews/81/vote"
+        assert client.patch(path, json={"upvote": "false"}).status_code == 422
+        assert client.patch(path, json={"upvote": True}, headers={"Origin": "https://outside.invalid"}).status_code == 403
+        response = client.patch(path, json={"upvote": True})
+        assert response.json() == {"id": 81, "vote": 1, "remark": 7}
+        assert calls == [{"upvote": True}]

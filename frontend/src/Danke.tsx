@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronRight, RefreshCw, Search } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { api, errorText } from './api';
 import './danke.css';
@@ -12,7 +12,8 @@ const ratings = {
   assessment: ['考核要求', '非常严格', '严格', '中等', '宽松', '非常宽松'],
 };
 type Rank = Record<keyof typeof ratings, number>;
-type Review = { id: number; title: string; content: string; rank: Rank | null; time_created: string | null };
+type Vote = { id: number; vote: number; remark: number };
+type Review = Vote & { title: string; content: string; rank: Rank | null; time_created: string | null };
 type Offering = { id: number; teachers: string; year: number; semester: number; name?: string; review_list: Review[] };
 type Group = { id: number; name: string; department: string; code: string; review_count: number | null };
 type Detail = Group & { course_list: Offering[] };
@@ -22,13 +23,32 @@ function term(course: Offering) {
   return [course.teachers, course.year && `${course.year}–${course.year + 1} 学年`, ['', '秋季', '寒假', '春季', '暑假'][course.semester]].filter(Boolean).join(' · ') || `开课记录 #${course.id}`;
 }
 
-function ReviewCard({ review, course }: { review: Review; course: Offering }) {
+function ReviewCard({ review, course, onVote }: { review: Review; course: Offering; onVote: (value: Vote) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+  async function vote(up: boolean) {
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setError('');
+    // DanXi toggles the current vote off before a change of direction.
+    const upvote = review.vote ? review.vote > 0 : up;
+    try {
+      onVote(await api<Vote>(`/api/danke/reviews/${review.id}/vote`, 'PATCH', { upvote }, 90_000));
+    } catch (cause) { setError(errorText(cause)); }
+    finally { pending.current = false; setBusy(false); }
+  }
   return <article className="danke-review">
     <small>{term(course)}</small>
     <h3>{review.title}</h3>
     {review.rank && <dl>{(Object.keys(ratings) as (keyof Rank)[]).map(key =>
-      <div key={key}><dt>{ratings[key][0]}</dt><dd>{ratings[key][review.rank![key]]}</dd></div>)}</dl>}
+      <div key={key}><dt>{ratings[key][0]}</dt><dd data-level={key === 'content' || key === 'workload' ? 6 - review.rank![key] : review.rank![key]}>{ratings[key][review.rank![key]]}</dd></div>)}</dl>}
     <div className="markdown"><ReactMarkdown skipHtml components={{ img: ({ alt }) => <span>{alt}</span>, a: ({ children }) => <span>{children}</span> }}>{review.content}</ReactMarkdown></div>
+    <div className="danke-vote" role="group" aria-label="课评投票">
+      <button type="button" aria-label="赞同" aria-pressed={review.vote === 1} disabled={busy} onClick={() => void vote(true)}><ChevronUp size={18} /></button>
+      <output aria-label="课评净票数">{review.remark ?? 0}</output>
+      <button type="button" aria-label="反对" aria-pressed={review.vote === -1} disabled={busy} onClick={() => void vote(false)}><ChevronDown size={18} /></button>
+    </div>
+    {error && <p role="alert">{error} 请重新打开课评核对投票状态。</p>}
   </article>;
 }
 
@@ -94,6 +114,12 @@ export function Danke({ ready, login }: { ready: boolean; login: () => void }) {
   function openGroup(id: number) {
     void load<Detail>(`/api/danke/groups/${id}`, data => { setGroup(data); setFilter(''); setWriting(false); });
   }
+  function updateVote(value: Vote) {
+    setPick(prev => prev?.id === value.id ? { ...prev, ...value } : prev);
+    setGroup(prev => prev && ({ ...prev, course_list: prev.course_list.map(c => ({
+      ...c, review_list: c.review_list.map(r => r.id === value.id ? { ...r, ...value } : r),
+    })) }));
+  }
   const courses = group?.course_list || [];
   const visible = courses.filter(c => !filter || String(c.id) === filter);
   return <>
@@ -130,10 +156,10 @@ export function Danke({ ready, login }: { ready: boolean; login: () => void }) {
       </section>
       {notice && <p role="status">{notice}</p>}
       {!visible.some(c => c.review_list.length) && <p>当前开课记录暂无课评。</p>}
-      {visible.flatMap(c => c.review_list.map(r => <ReviewCard key={r.id} course={c} review={r} />))}
+      {visible.flatMap(c => c.review_list.map(r => <ReviewCard key={r.id} course={c} review={r} onVote={updateVote} />))}
       </> : list ? <p className="danke-placeholder">{list.items.length ? '选择课程，查看教师、学期和课评。' : '暂无课程详情'}</p>
       : <section><div className="danke-heading"><h2>随机课评</h2><button disabled={busy} onClick={random}><RefreshCw size={15} />换一条</button></div>
-        {pick && <><button className="danke-row" disabled={busy} onClick={() => openGroup(pick.group_id)}><strong>{pick.course.name || '查看课程'}</strong><ChevronRight size={16} /></button><ReviewCard course={pick.course} review={pick} /></>}
+        {pick && <><button className="danke-row" disabled={busy} onClick={() => openGroup(pick.group_id)}><strong>{pick.course.name || '查看课程'}</strong><ChevronRight size={16} /></button><ReviewCard key={pick.id} course={pick.course} review={pick} onVote={updateVote} /></>}
       </section>}
       </div></div>
     </main>

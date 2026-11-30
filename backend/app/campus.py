@@ -170,6 +170,8 @@ class CampusService:
             allowed = allowed or re.fullmatch(re.escape(DANKE_BASE) + r"/(?:v3/course_groups/(?:search|[1-9][0-9]*)|reviews/random)", url)
         elif method == "POST":
             allowed = allowed or re.fullmatch(re.escape(DANKE_BASE) + r"/courses/[1-9][0-9]*/reviews", url)
+        elif method == "PATCH":
+            allowed = re.fullmatch(re.escape(DANKE_BASE) + r"/reviews/[1-9][0-9]*", url)
         if not allowed:
             raise CampusError("campus_endpoint_forbidden", "不允许请求此树洞接口。", 400)
         # Auth POSTs are not retried: refresh may rotate tokens on the server.

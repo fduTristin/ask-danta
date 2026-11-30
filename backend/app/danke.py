@@ -22,8 +22,21 @@ class ReviewInput(BaseModel):
     rank: Rank
 
 
+class VoteInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    upvote: bool
+
+
+class VoteResult(BaseModel):
+    id: int
+    remark: int
+    vote: int = Field(ge=-1, le=1)
+
+
 class Review(BaseModel):
     id: int
+    remark: int = 0
+    vote: int = Field(default=0, ge=-1, le=1)
     title: str | None = None
     content: str | None = None
     rank: Rank | None = None
@@ -161,3 +174,12 @@ async def group_detail(request: Request, group_id: PositiveId) -> Group:
 async def publish(request: Request, course_id: PositiveId, body: ReviewInput) -> Review:
     return await fetch(request.app.state.campus, "POST", f"/courses/{course_id}/reviews", Review,
                        json=body.model_dump())
+
+
+@router.patch("/reviews/{review_id}/vote")
+async def vote(request: Request, review_id: PositiveId, body: VoteInput) -> VoteResult:
+    result = await fetch(request.app.state.campus, "PATCH", f"/reviews/{review_id}", VoteResult,
+                         json=body.model_dump())
+    if result.id != review_id:
+        raise CampusError("danke_invalid_response", "蛋壳返回的投票记录与课评不符。")
+    return result

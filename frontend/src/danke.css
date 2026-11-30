@@ -86,3 +86,18 @@
 .danke-result small { color: var(--muted); font-size: 12px; }
 .danke-result[aria-current="true"] { background: var(--rail-active); color: var(--blue); }
 .danke-pager { justify-content: space-between; margin-top: 12px; }
+
+.danke-review dd[data-level] { border-radius: 4px; padding: 0 5px; font-weight: 500; }
+.danke-review dd[data-level="1"] { background: #ffebee; color: #a52a2a; }
+.danke-review dd[data-level="2"] { background: #fff1dd; color: #915000; }
+.danke-review dd[data-level="3"] { background: #fff8cc; color: #755e00; }
+.danke-review dd[data-level="4"] { background: #eef6dc; color: #496820; }
+.danke-review dd[data-level="5"] { background: #e6f5e9; color: #286536; }
+.danke-vote { display: inline-flex; align-items: center; gap: 2px; margin-top: 10px; }
+.danke-vote button { justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; }
+.danke-vote output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.danke-vote button[aria-pressed="true"] { color: #00529b; background: #e5f0fc; }
+.danke-vote button:last-child[aria-pressed="true"] { color: #aa3038; background: #ffebee; }
+@media (max-width: 760px) {
+  .danke-vote button { width: 44px; height: 44px; }
+}
