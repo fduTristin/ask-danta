@@ -57,4 +57,4 @@ DanXi 根目录：`E:\work\Danxi-dev\DanXi`。以下路径均相对此目录：
 | 日历导出 | `lib/page/subpage_timetable.dart`、`lib/page/dashboard/exam_detail.dart` |
 | 未完成的场馆查询 | `lib/repository/fdu/sports_reserve_repository.dart` |
 
-问问旦挞对接入口：[树洞适配器](../backend/app/campus.py)、[工具定义及执行](../backend/app/agent.py)、[后端路由](../backend/app/main.py)、[前端回答与引用](../frontend/src/Answer.tsx)。
+问问旦挞对接入口：[树洞适配器](../../backend/app/campus.py)、[工具定义及执行](../../backend/app/agent.py)、[后端路由](../../backend/app/main.py)、[前端回答与引用](../../frontend/src/Answer.tsx)。

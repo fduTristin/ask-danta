@@ -147,7 +147,7 @@ npm --prefix frontend run build
 npm --prefix frontend run test:e2e
 ```
 
-自动化测试使用合成响应，不依赖真实模型或校园账号。浏览器测试默认使用本机 Chrome，并在 `8006`、`5176` 端口启动独立测试服务。真实服务联调会访问对应服务，并可能消耗额度；运行条件见[开发计划与验证记录](plan.md)。答案核对的性能对照见[核对速度验证](docs/review-speed-verification.md)。
+自动化测试使用合成响应，不依赖真实模型或校园账号。浏览器测试默认使用本机 Chrome，并在 `8006`、`5176` 端口启动独立测试服务。真实服务联调会访问对应服务，并可能消耗额度；运行条件见[开发与验收归档](docs/archive/development-plan.md)。答案核对的性能对照见[核对速度验证](docs/archive/verification/review-speed-verification.md)。
 
 ## 反馈与贡献
 
