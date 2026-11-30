@@ -27,7 +27,7 @@
 .week-header > div { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; }
 .week-header span { color: var(--muted); font-size: 12px; }
 .week-header strong { font-size: 14px; font-weight: 500; line-height: 28px; padding: 0 8px; text-align: center; border-radius: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.week-header .is-today strong { background: #25282e; color: #fff; }
+.week-header .is-today strong { background: var(--blue); color: #fff; }
 .week-body { display: grid; grid-template-columns: 64px repeat(7, minmax(0, 1fr)); }
 .hour-labels > div { position: relative; height: 56px; text-align: center; color: #7c8590; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
 .hour-labels span { position: absolute; top: 0; left: 0; right: 0; transform: translateY(-50%); }
